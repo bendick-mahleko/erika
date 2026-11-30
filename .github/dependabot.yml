@@ -10,6 +10,10 @@ updates:
     schedule: { interval: weekly }
     groups:
       next: { patterns: ["next", "eslint-config-next", "react", "react-dom", "@types/react*"] }
+  # MARA app (Stage 11, MASVS-CODE-3).
+  - package-ecosystem: pub
+    directory: /mobile
+    schedule: { interval: weekly }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }

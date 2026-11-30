@@ -22,6 +22,9 @@ abstract final class TelemetryCounter {
 
   /// A maximum of the day, not a sum.
   static const outboxMax = 'outboxMax';
+
+  /// Minutes the oldest change waited when a run failed although the server answered (a maximum).
+  static const outboxStuckMinutes = 'outboxStuckMinutes';
 }
 
 /// Sends a report (`PUT /mobile/devices/me/telemetry`).

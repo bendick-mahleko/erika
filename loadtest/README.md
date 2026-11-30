@@ -49,6 +49,17 @@ SELECT count(*) FILTER (WHERE processing = 'DONE') AS done, count(*) AS total
 
 The Grafana dashboard (staging/production) shows the same in "Job queue" (ADR 0029).
 
+## MARA sync (MARA Stage 11)
+
+Phones syncing as the app does (first sync, pull every 30 s, a push every ~5 minutes). Target at launch: 54 firms × ~5 phones; the default 80 × 5 = 400 phones gives headroom.
+
+```sh
+docker compose -f infra/local/compose.yml exec -T postgres   psql -U erika_owner -d erika -v firms=80 -v devices=5 -f - < loadtest/sync-seed.sql
+docker run --rm -i -v "$PWD/loadtest:/lt" -w /lt grafana/k6:1.3.0 run   -e LT_API_URL=http://host.docker.internal:8080 -e LT_FIRMS=80 -e LT_DEVICES=5 sync.js
+```
+
+Options: `LT_DURATION` (default 15m), `LT_PUSH_EVERY` (iterations between pushes, default 10). The seed creates the phones' access tokens directly (43 characters, like real ones); they are valid for two days, so re-run the seed before a later test. Thresholds: failed requests < 0.5 %, pull and push p95 < 1 s, first sync p95 < 10 s.
+
 ## Results
 
 Record every run in [docs/ops/load-test-results.md](../docs/ops/load-test-results.md): environment, date, numbers, verdict.

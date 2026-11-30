@@ -208,6 +208,89 @@ tests:
         alertname: ErikaMaraSyncFailureRate
         exp_alerts: []
 
+  - name: a phone whose changes are stuck for hours opens a ticket
+    interval: 1m
+    input_series:
+      - series: 'erika_mara_outbox_stuck_minutes_max{instance="api:8081", job="erika-api"}'
+        values: "30 60 300 0 0 0"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ErikaMaraOutboxStuck
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: ErikaMaraOutboxStuck
+        exp_alerts:
+          - exp_labels: { severity: ticket, instance: "api:8081", job: erika-api }
+            exp_annotations:
+              summary: "A phone's changes have been stuck for more than 4 hours"
+              runbook: docs/ops/mara.md#outbox-stuck-erikamaraoutboxstuck
+
+  - name: photos waiting for the virus scan page after 15 minutes plus 5
+    interval: 1m
+    input_series:
+      - series: 'erika_jobs_oldest_due_seconds{instance="api:8081", job="erika-api", type="media.process-photo"}'
+        values: "600+60x30"
+      - series: 'erika_jobs_oldest_due_seconds{instance="api:8081", job="erika-api", type="intake.process-mail"}'
+        values: "5000x30"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ErikaMaraPhotoScanBacklog
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: ErikaMaraPhotoScanBacklog
+        exp_alerts:
+          - exp_labels: { severity: page, instance: "api:8081", job: erika-api, type: media.process-photo }
+            exp_annotations:
+              summary: "Photo uploads wait more than 15 minutes for the virus scan"
+              runbook: docs/ops/mara.md#photo-scan-backlog-erikamaraphotoscanbacklog
+
+  - name: many photos without their file after two days open a ticket after an hour
+    interval: 1m
+    input_series:
+      - series: 'erika_mara_photos_pending_files{instance="api:8081", job="erika-api"}'
+        values: "3x19 12x100"
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: ErikaMaraPhotoFilesMissing
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: ErikaMaraPhotoFilesMissing
+        exp_alerts:
+          - exp_labels: { severity: ticket, instance: "api:8081", job: erika-api }
+            exp_annotations:
+              summary: "12 photos are still waiting for their file after two days"
+              runbook: docs/ops/mara.md#photo-files-missing-erikamaraphotofilesmissing
+
+  - name: failing push messages open a ticket, a few among many don't
+    interval: 5m
+    input_series:
+      - series: 'erika_mara_push_messages_total{instance="worker:8082", job="erika-worker", outcome="sent"}'
+        values: "0+10x20"
+      - series: 'erika_mara_push_messages_total{instance="worker:8082", job="erika-worker", outcome="failed"}'
+        values: "0+5x20"
+      - series: 'erika_mara_push_messages_total{instance="worker:8082", job="erika-worker", outcome="token_invalid"}'
+        values: "0+1x20"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: ErikaMaraPushFailures
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: "More than 20 % of push messages to the MARA app failed in the last hour"
+              runbook: docs/ops/mara.md#push-messages-failing-erikamarapushfailures
+
+  - name: push failures under 20 percent stay quiet
+    interval: 5m
+    input_series:
+      - series: 'erika_mara_push_messages_total{instance="worker:8082", job="erika-worker", outcome="sent"}'
+        values: "0+100x20"
+      - series: 'erika_mara_push_messages_total{instance="worker:8082", job="erika-worker", outcome="failed"}'
+        values: "0+1x20"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: ErikaMaraPushFailures
+        exp_alerts: []
+
   - name: the watchdog always fires
     interval: 1m
     alert_rule_test:

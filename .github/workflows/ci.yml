@@ -206,6 +206,16 @@ jobs:
         run: |
           mkdir -p zap && chmod 777 zap
           docker run --rm --network host -v "$PWD/.zap:/zap/rules:ro" -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable             zap-baseline.py -t http://localhost:3000 -m 3 -I -c /zap/rules/rules.tsv -r zap-report.html
+      # MARA Stage 11: active API scans of both contracts (web API incl. MARA office endpoints, and
+      # the mobile API), so new endpoints are covered as soon as they're in the OpenAPI files.
+      # Unauthenticated: they probe headers, error handling and injection on every operation.
+      # XSRF-TOKEN is read by the web app (double-submit CSRF), so it can't be HttpOnly; it is
+      # excluded from the cookie rules, which still fail for every other cookie.
+      - name: ZAP API scans (openapi.yaml, mobile.yaml)
+        run: |
+          for spec in openapi mobile; do
+            docker run --rm --network host -v "$PWD/.zap:/zap/rules:ro" -v "$PWD/api:/zap/api:ro" -v "$PWD/zap:/zap/wrk:rw"               ghcr.io/zaproxy/zaproxy:stable zap-api-scan.py -t "/zap/api/$spec.yaml" -f openapi -O http://localhost:8080               -I -c /zap/rules/rules.tsv -r "zap-api-$spec.html" -z "-config scanner.maxScanDurationInMins=10 -config rules.cookie.ignorelist=XSRF-TOKEN"
+          done
       # Known vulnerabilities with an available fix in the images we ship (HIGH and CRITICAL fail the build).
       - name: Image vulnerability scan (Trivy)
         run: |
@@ -216,7 +226,7 @@ jobs:
         if: always()
         with:
           name: zap-report
-          path: zap/zap-report.html
+          path: zap/*.html
       - name: Mail server delivered to the API (email intake test)
         run: docker compose -f infra/local/compose.yml --profile app logs mail | grep -q "status=sent"
       - name: Worker processed the API's startup probe

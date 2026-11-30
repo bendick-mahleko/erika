@@ -117,6 +117,47 @@ groups:
           summary: "More than 0.5 % of MARA sync runs failed in the last day"
           runbook: docs/ops/mara.md#sync-runs-failing-erikamarasyncfailurerate
 
+      # MARA Stage 11: a phone reached the server but its changes have been waiting for more than
+      # 4 hours (pushes keep failing). From the app's counter `outboxStuckMinutes`.
+      - alert: ErikaMaraOutboxStuck
+        expr: max_over_time(erika_mara_outbox_stuck_minutes_max[1h]) > 240
+        labels: { severity: ticket }
+        annotations:
+          summary: "A phone's changes have been stuck for more than 4 hours"
+          runbook: docs/ops/mara.md#outbox-stuck-erikamaraoutboxstuck
+
+      # Photos wait for the virus scan (worker job media.process-photo) for more than 15 minutes.
+      - alert: ErikaMaraPhotoScanBacklog
+        expr: erika_jobs_oldest_due_seconds{type="media.process-photo"} > 900
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "Photo uploads wait more than 15 minutes for the virus scan"
+          runbook: docs/ops/mara.md#photo-scan-backlog-erikamaraphotoscanbacklog
+
+      # More than 10 photos whose record arrived two days ago still have no file.
+      - alert: ErikaMaraPhotoFilesMissing
+        expr: erika_mara_photos_pending_files > 10
+        for: 1h
+        labels: { severity: ticket }
+        annotations:
+          summary: "{{ $value }} photos are still waiting for their file after two days"
+          runbook: docs/ops/mara.md#photo-files-missing-erikamaraphotofilesmissing
+
+      # More than 20 % of "sync now" push messages failed in the last hour (from 20 messages up).
+      - alert: ErikaMaraPushFailures
+        expr: |
+          (
+            sum(increase(erika_mara_push_messages_total{outcome="failed"}[1h]))
+            /
+            sum(increase(erika_mara_push_messages_total[1h]))
+          ) > 0.2
+          and sum(increase(erika_mara_push_messages_total[1h])) >= 20
+        labels: { severity: ticket }
+        annotations:
+          summary: "More than 20 % of push messages to the MARA app failed in the last hour"
+          runbook: docs/ops/mara.md#push-messages-failing-erikamarapushfailures
+
   - name: erika-archive
     rules:
       - alert: ErikaArchiveIntegrityFailure

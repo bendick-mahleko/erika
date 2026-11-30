@@ -24,4 +24,14 @@ class AppConfig {
     'MARA_API_BASE_URL',
     defaultValue: 'http://10.0.2.2:8080',
   );
+
+  /// MASVS-NETWORK-1 (MARA Stage 11): a release build talks to the server over HTTPS only. The
+  /// platforms already refuse cleartext in release (Android: cleartext only in the debug manifest;
+  /// iOS: ATS allows plain HTTP to local addresses only), so this catches a wrong build setting
+  /// before anything is sent.
+  static void checkReleaseSettings({required bool release, String url = apiBaseUrl}) {
+    if (release && !url.startsWith('https://')) {
+      throw StateError('MARA_API_BASE_URL must use https:// in a release build');
+    }
+  }
 }

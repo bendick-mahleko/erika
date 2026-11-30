@@ -31,11 +31,24 @@ copy() {
     --immutable --checksum --transfers 8 --s3-no-check-bucket --stats 0 --log-level NOTICE
 }
 
+# MARA photos (Stage 11): the media bucket changes (photos of unsigned reports can be deleted),
+# so it is mirrored; what disappears from the primary moves to trash/<date>/ in the replica and is
+# removed there after 35 days by the bucket's lifecycle rule (the database backups' retention).
+# Photos of signed reports are originals and are replicated above, permanently.
+mirror_media() {
+  local net=()
+  [[ -n "${ERIKA_DOCKER_NETWORK:-}" ]] && net=(--network "$ERIKA_DOCKER_NETWORK")
+  docker run --rm "${net[@]}" --env-file "$ENV_FILE" "$IMAGE" sync "primary:${ERIKA_S3_MEDIA_BUCKET}"     "replica:${ERIKA_REPLICA_MEDIA_BUCKET}/current" --backup-dir "replica:${ERIKA_REPLICA_MEDIA_BUCKET}/trash/$(date +%F)"     --checksum --transfers 8 --s3-no-check-bucket --stats 0 --log-level NOTICE
+}
+
 start=$(date +%s)
 status=0
 copy "${ERIKA_S3_BUCKET:?}" "${ERIKA_REPLICA_ORIGINALS_BUCKET:?}" || status=$?
 if [[ $status -eq 0 ]]; then
   copy "${ERIKA_BACKUP_BUCKET:?}" "${ERIKA_REPLICA_AUDIT_BUCKET:?}" || status=$?
+fi
+if [[ $status -eq 0 && -n "${ERIKA_S3_MEDIA_BUCKET:-}" && -n "${ERIKA_REPLICA_MEDIA_BUCKET:-}" ]]; then
+  mirror_media || status=$?
 fi
 
 write_backup_metrics "$TEXTFILE_DIR" originals replica "$status" "$start"

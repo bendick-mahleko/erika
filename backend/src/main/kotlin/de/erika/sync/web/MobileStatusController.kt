@@ -61,6 +61,7 @@ internal class MobileStatusController(
                         "uploadChunkRetries" to c.uploadChunkRetries,
                         "uploadRestarts" to c.uploadRestarts,
                         "outboxMax" to c.outboxMax,
+                        "outboxStuckMinutes" to c.outboxStuckMinutes,
                     ).mapNotNull { (k, v) -> v?.let { k to it } }.toMap()
             }
         telemetry.save(p.workspaceId, checkNotNull(p.deviceId) { "device request without a device" }, days)

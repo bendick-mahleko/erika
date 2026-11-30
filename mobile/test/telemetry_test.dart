@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mara/data/api/auth_api.dart';
 import 'package:mara/data/local/database.dart';
 import 'package:mara/data/media/photo_uploader.dart';
 import 'package:mara/data/sync/sync_engine.dart';
@@ -88,6 +89,28 @@ void main() {
     final day = (await telemetry.stored()).values.single;
     expect(day, {'outboxMax': 2, 'syncDone': 1, 'pushApplied': 2, 'syncOffline': 1});
   });
+
+  test(
+    'a run that fails although the server answers reports how long the oldest change waits',
+    () async {
+      final server = FakeSyncServer()..pushProblem = const ApiProblem(500, 'HTTP_500');
+      final store = SyncStore(db);
+      final engine = SyncEngine(
+        store: store,
+        transport: server,
+        authorized: _authorized,
+        telemetry: telemetry,
+      );
+      await store.create('time_entry', {'reportId': 'r1', 'kind': 'WORK'});
+      final threeHoursAgo =
+          DateTime.now().subtract(const Duration(hours: 3)).millisecondsSinceEpoch ~/ 1000;
+      await db.customStatement('UPDATE outbox SET created_at = $threeHoursAgo');
+      expect(await engine.sync(), SyncOutcome.failed);
+      final day = (await telemetry.stored()).values.single;
+      expect(day['syncFailed'], 1);
+      expect(day['outboxStuckMinutes'], inInclusiveRange(179, 181));
+    },
+  );
 
   test('the uploader counts runs and files sent again after a refused hash', () async {
     final server = FakeSyncServer();

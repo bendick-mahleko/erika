@@ -28,8 +28,30 @@ One document request took 30 s and failed: a single outlier, not repeated. Watch
 
 **Verdict:** passed locally.
 
+## 27 Nov 2026: MARA sync, local Compose stack (MARA Stage 11)
+
+Environment: the same developer laptop and stack as above. Data (`loadtest/sync-seed.sql`): **80 firms × 5 phones = 400 phones** (target at launch 54 × 5 = 270, plus headroom), each firm with 20 customers and 40 work orders (8 per technician); not yet in the change feed, so the first phone of each firm bootstrapped it.
+
+**`loadtest/sync.js`, 400 phones, 15 minutes.** Each phone: first sync (spread over the first minute), then a pull every ~30 s and every ~5 minutes a push (work notes on an assigned work order), as the app behaves while open.
+
+| Metric | Threshold | Result |
+|---|---|---|
+| Requests | – | 13,144 (14/s), 11,750 sync cycles |
+| Failed requests | < 0.5 % (field-test target 99.5 %) | **0 %** |
+| First sync incl. bootstrap of the firm's feed, p95 | < 10 s | **105 ms** (max 251 ms) |
+| Pull, p95 | < 1 s | **23 ms** (median 10 ms) |
+| Push, p95 | < 1 s | **43 ms** (median 22 ms) |
+| Mutations pushed | – | 976, all APPLIED (no conflicts: each technician edits own work orders) |
+| Change feed after the run | all records of 80 firms | 5,200 rows; 80 of 80 firms bootstrapped |
+
+**Verdict:** passed locally, with a large margin. Repeat on staging with the launch configuration.
+
 ## Staging run (open)
 
 | Date | Users / duration | List p95 | Search p95 | View p95 | Errors | Intake processed | Verdict |
 |---|---|---|---|---|---|---|---|
 | | 50 / 15 min | | | | | | |
+
+| Date | Phones / duration (MARA sync) | First sync p95 | Pull p95 | Push p95 | Errors | Verdict |
+|---|---|---|---|---|---|---|
+| | 400 / 15 min | | | | | |

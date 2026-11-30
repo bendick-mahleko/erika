@@ -210,6 +210,16 @@ class SyncStore {
     });
   }
 
+  /// When the oldest waiting change was made; null with an empty outbox.
+  Future<DateTime?> oldestPending() async {
+    final row =
+        await (db.select(db.outbox)
+              ..orderBy([(o) => OrderingTerm(expression: o.seq)])
+              ..limit(1))
+            .getSingleOrNull();
+    return row?.createdAt;
+  }
+
   /// How many changes wait in the outbox.
   Future<int> pendingCount() async =>
       (await db.customSelect('SELECT count(*) AS n FROM outbox').getSingle()).read<int>('n');

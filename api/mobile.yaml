@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ERIKA mobile API (MARA job reports)
-  version: 0.7.0
+  version: 0.8.0
   summary: Endpoints for the MARA technician app (ADR 0036–0038)
   description: |
     Contract for the MARA mobile app. This file is the source of truth: the Kotlin server
@@ -545,6 +545,7 @@ components:
         uploadOffline: { type: integer, format: int32, minimum: 0, maximum: 10000000, description: "Photo upload runs stopped by a missing connection" }
         uploadChunkRetries: { type: integer, format: int32, minimum: 0, maximum: 10000000, description: "Chunks sent again after an offset mismatch" }
         uploadRestarts: { type: integer, format: int32, minimum: 0, maximum: 10000000, description: "Photo files sent again from the start (hash refused)" }
+        outboxStuckMinutes: { type: integer, format: int32, minimum: 0, maximum: 10000000, description: "Age in minutes of the oldest waiting change at the start of a sync run that failed although the server was reachable (the day's maximum)" }
         outboxMax: { type: integer, format: int32, minimum: 0, maximum: 10000000, description: "The longest outbox of the day (changes waiting)" }
     PushToken:
       type: object

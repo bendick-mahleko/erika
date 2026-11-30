@@ -43,3 +43,6 @@ loadtest/.session.json
 
 # Demo accounts (passwords, 2FA secrets)
 demo/*.local.json
+
+# ZAP scan reports (CI job e2e and local runs)
+zap/

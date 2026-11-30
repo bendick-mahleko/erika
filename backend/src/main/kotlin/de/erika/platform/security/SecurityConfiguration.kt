@@ -39,6 +39,7 @@ class SecurityConfiguration {
         http: HttpSecurity,
         contextRepository: SecurityContextRepository,
         json: JsonMapper,
+        @org.springframework.beans.factory.annotation.Value("\${erika.identity.secure-cookies:true}") secureCookies: Boolean,
     ): SecurityFilterChain {
         val webRoles =
             AuthorityAuthorizationManager.hasAnyRole<org.springframework.security.web.access.intercept.RequestAuthorizationContext>(
@@ -50,6 +51,13 @@ class SecurityConfiguration {
             // The mail server's internal endpoints authenticate with a shared secret, not a session.
             .csrf {
                 it.spa()
+                // The SPA reads the token cookie, so it can't be HttpOnly; it is SameSite=Strict and,
+                // outside local http development, Secure (ZAP API scan 10054, MARA Stage 11).
+                it.csrfTokenRepository(
+                    org.springframework.security.web.csrf.CookieCsrfTokenRepository.withHttpOnlyFalse().apply {
+                        setCookieCustomizer { cookie -> cookie.sameSite("Strict").secure(secureCookies) }
+                    },
+                )
                 it.ignoringRequestMatchers("/internal/intake/**", "/webhooks/**")
             }.securityContext { it.securityContextRepository(contextRepository) }
             .sessionManagement { it.sessionFixation { fixation -> fixation.changeSessionId() } }

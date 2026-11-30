@@ -202,3 +202,30 @@ resource "aws_s3_bucket_object_lock_configuration" "audit_heads_replica" {
     }
   }
 }
+
+# MARA photos (Stage 11): a mirror of the media bucket (rclone sync, nightly). No Object Lock:
+# photos of unsigned reports may be deleted, and the mirror follows. What the primary deleted is
+# moved to trash/<date>/ and expires here after 35 days, like the database backups.
+resource "aws_s3_bucket" "media_replica" {
+  provider = aws.backup
+  bucket   = "${var.bucket_prefix}-media-replica"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "media_replica" {
+  provider = aws.backup
+  bucket   = aws_s3_bucket.media_replica.id
+  rule {
+    id     = "trash-35-days"
+    status = "Enabled"
+    filter {
+      prefix = "trash/"
+    }
+    expiration {
+      days = 35
+    }
+  }
+}

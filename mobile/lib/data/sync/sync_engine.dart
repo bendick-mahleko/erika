@@ -48,8 +48,12 @@ class SyncEngine {
 
   Future<SyncOutcome> _counted() async {
     final t = telemetry;
+    final oldest = t == null ? null : await store.oldestPending();
     if (t != null) await t.max(TelemetryCounter.outboxMax, await store.pendingCount());
     final outcome = await _run();
+    if (t != null && oldest != null && outcome == SyncOutcome.failed) {
+      await t.max(TelemetryCounter.outboxStuckMinutes, DateTime.now().difference(oldest).inMinutes);
+    }
     await t?.count(switch (outcome) {
       SyncOutcome.done => TelemetryCounter.syncDone,
       SyncOutcome.offline => TelemetryCounter.syncOffline,

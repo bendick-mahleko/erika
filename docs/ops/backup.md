@@ -8,6 +8,7 @@ Background: [ADR 0028](../adr/0028-backups-and-restore.md). Restoring: [restore.
 | PostgreSQL full backup | `pg-backup.sh full` | nightly at 01:30 | 35 days | same |
 | WAL archive check | `pg-backup.sh check` | hourly and before every deployment | – | – |
 | Originals and audit heads | `replicate-originals.sh` (rclone copy, never deletes) | nightly at 02:30 | permanent; COMPLIANCE lock 30 days | `erika-prod-*-replica` (nbg1) |
+| MARA photos (media bucket) | `replicate-originals.sh` (rclone sync; deletions move to `trash/<date>/`) | nightly at 02:30, after the originals | mirror; deleted photos 35 days | `erika-prod-media-replica` (nbg1) |
 | Restore drill | `restore-drill.sh` into a temporary volume | 1st Sunday of each month, 04:00 | report in `/var/log/erika/` | db server |
 
 Timers on the database server: `systemctl list-timers 'erika-*'`. Logs: `journalctl -u erika-pg-backup-full`. State of the repository:

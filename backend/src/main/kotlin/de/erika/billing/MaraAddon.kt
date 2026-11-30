@@ -503,11 +503,15 @@ internal class AddonRepository(
             .update()
     }
 
-    /** After a cancellation: the trial counts as used, so the add-on is read-only, not NONE. */
+    /**
+     * After a cancellation: the trial counts as used, so the add-on is read-only, not NONE. A minute
+     * in the past, so a database clock slightly ahead of the application's can't show TRIAL.
+     */
     fun endTrial(workspaceId: UUID) {
         jdbc
             .sql(
-                "UPDATE billing_addon SET trial_ends_at = least(coalesce(trial_ends_at, now()), now()) WHERE workspace_id = :ws AND addon = 'MARA'",
+                "UPDATE billing_addon SET trial_ends_at = least(coalesce(trial_ends_at, now()), now() - interval '1 minute') " +
+                    "WHERE workspace_id = :ws AND addon = 'MARA'",
             ).param("ws", workspaceId)
             .update()
     }

@@ -3,6 +3,7 @@ package de.erika.sync
 import de.erika.identity.MobileDevices
 import de.erika.platform.jobs.JobContext
 import de.erika.platform.jobs.JobHandler
+import io.micrometer.core.instrument.MeterRegistry
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean
@@ -52,6 +53,7 @@ internal class PushConfiguration {
 internal class NotifyDevicesJob(
     private val devices: MobileDevices,
     private val sender: PushSender,
+    private val meters: MeterRegistry,
 ) : JobHandler<NotifyDevices> {
     override val type = TYPE
     override val payloadType = NotifyDevices::class.java
@@ -61,7 +63,10 @@ internal class NotifyDevicesJob(
         context: JobContext,
     ) {
         for (target in devices.pushTargets()) {
-            if (sender.sendSyncNow(target.token) == PushOutcome.TOKEN_INVALID) devices.clearPushToken(target.deviceId)
+            val outcome = sender.sendSyncNow(target.token)
+            // MARA Stage 11: alert ErikaMaraPushFailures on the share of FAILED.
+            meters.counter("erika.mara.push.messages", "outcome", outcome.name.lowercase()).increment()
+            if (outcome == PushOutcome.TOKEN_INVALID) devices.clearPushToken(target.deviceId)
         }
     }
 

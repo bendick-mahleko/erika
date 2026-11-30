@@ -48,6 +48,10 @@ class MobileTelemetry internal constructor(
                 .param("counters", json.writeValueAsString(counters))
                 .update()
             record(before, counters)
+            // A phone whose changes didn't get through although it reached the server (MARA Stage 11).
+            counters["outboxStuckMinutes"]?.takeIf { it > (before["outboxStuckMinutes"] ?: 0) }?.let {
+                meters.summary("erika.mara.outbox.stuck.minutes").record(it.toDouble())
+            }
         }
         jdbc
             .sql("DELETE FROM mobile_telemetry_day WHERE workspace_id = current_workspace_id() AND day < :limit")
@@ -102,6 +106,7 @@ class MobileTelemetry internal constructor(
                 "uploadChunkRetries",
                 "uploadRestarts",
                 "outboxMax",
+                "outboxStuckMinutes",
             )
 
         private val METERS =

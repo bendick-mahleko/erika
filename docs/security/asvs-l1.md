@@ -1,6 +1,6 @@
 # OWASP ASVS 4.0.3 Level 1: self-assessment
 
-- Scope: the ERIKA web app and API (`frontend/`, `backend/`), the mail intake (`infra/mail`) and production configuration (`infra/production`).
+- Scope: the ERIKA web app and API (`frontend/`, `backend/`), including the MARA office and mobile endpoints, the mail intake (`infra/mail`) and production configuration (`infra/production`). The MARA app itself: [masvs-l1.md](masvs-l1.md).
 - Assessed: 24 Nov 2026, Stage 11 (NF-02, MVP acceptance item 6).
 - Method: requirement by requirement against code, configuration and automated tests. Supported by:
   - a ZAP baseline scan (CI job `e2e`, `.zap/rules.tsv`);
@@ -8,6 +8,7 @@
   - OWASP Dependency-Check and `pnpm audit` (nightly, `security.yml`);
   - the malicious-file corpus (`MaliciousFileCorpusIT`);
   - the tenant-isolation and advisor harnesses generated from the OpenAPI file (`TenantIsolationIT`, `AdvisorReadOnlyIT`).
+- Updated 27 Nov 2026 for MARA (Stage 11): the office endpoints, the mobile API (`api/mobile.yaml`), the photo uploads and the add-on. Added evidence: ZAP API scans of both contracts (CI job `e2e`), the mobile harness (`MobileContractIT`), and the app's own assessment in [masvs-l1.md](masvs-l1.md).
 
 Status: ✅ met · ⚠️ met with a documented limitation · ➖ not applicable · ❌ open.
 
@@ -170,6 +171,20 @@ Additionally: a user's session ends at once after a password reset (every sessio
 | 2FA for all users | ✅ |
 | Argon2 | ✅ Argon2id (19 MiB, 2 iterations) |
 
+## MARA additions (Stage 11)
+
+| # | Requirement (short) | Status | Evidence |
+|---|---|---|---|
+| 2.x / 3.x | Mobile authentication and sessions: device login with TOTP, 15-minute access tokens, rotating refresh tokens, reuse revokes the device; tokens stored as SHA-256 only; bearer tokens only under `/api/v1/mobile/**`, never accepted by the web chain, cookies never by the mobile chain | ✅ | ADR 0037; `MobileDevicesIT`, `MobileContractIT` |
+| 4.1.1 / 4.1.3 | Access control on the server, least privilege: technicians only see assigned work orders (sync scope), prices only with permission, employees' raw times only for owners and members; tax advisors read-only and without time records | ✅ | `SyncIT`, `ReportsSyncIT`, `EmployeeDataIT`, `AdvisorReadOnlyIT` |
+| 4.2.1 | IDOR: every mobile operation with an ID tested with tenant B's token | ✅ | `MobileContractIT` (fixtures generated from `api/mobile.yaml`) |
+| 4.1.x | Feature and entitlement: MARA endpoints 404 when the installation switch is off; writes 403 without the add-on | ✅ | `MaraFeatureOffIT`, `MaraAddonIT` |
+| 5.1.x | Input validation of sync mutations: field policies, typed values, rule violations rejected with a code and nothing changed | ✅ | `SyncIT` (rule violations), `SyncVectorsTest` |
+| 11.1.x | Business logic: a signature must match the server's canonical report (hash); signed versions locked by triggers; a report is invoiced once | ✅ | `SignaturesIT`, `ReportInvoicingIT` |
+| 12.1.1 / 12.2.1 | Photo uploads: size limit in the record (≤ 15 MB), tus offsets and SHA-256 checked, virus scan fail-closed before storage, only JPEG accepted, served with `nosniff` | ✅ | `PhotosIT` (EICAR, non-JPEG, hash mismatch), ADR 0040 |
+| 13.1.x | API: both contracts scanned by ZAP (active API scan) in CI; mobile responses are RFC 9457 problems without stack traces | ✅ | CI job `e2e`, `.zap/rules.tsv` |
+| 7.1.x | Logging: no report content, photos or times in logs; app telemetry and crash reports without content | ✅ | ADR 0042, `crash_reporting_test.dart` |
+
 ## Findings
 
 | ID | Finding | Severity | Status |
@@ -185,6 +200,9 @@ Additionally: a user's session ends at once after a password reset (every sessio
 | F-09 | No general API rate limit per session (11.1.4) | Low | Open; revisit before release 2 (public API) |
 | F-10 | No password reset or change existed (2.1.5, 2.5.6) | High | Fixed (Stage 11, ADR 0034) |
 | F-11 | Availability: PostgreSQL ran as PID 1. pgBackRest's async archiver, orphaned and failing (e.g. repository unreachable), made the postmaster restart all sessions. Found by the restore drill | High | Fixed: tini as PID 1 in the PostgreSQL image; drill passes |
+| F-13 | The CSRF token cookie `XSRF-TOKEN` had no `SameSite` and no `Secure` attribute (ZAP API scan 10054, MARA Stage 11). It must stay readable by the web app, so `HttpOnly` doesn't apply (excluded from ZAP's cookie rules) | Low | Fixed: `SameSite=Strict`, `Secure` outside local development |
 | F-12 | PostgreSQL image: the upstream `gosu` binary is built with an outdated Go standard library (1 critical, 25 high) | Medium | Mitigated: replaced by a `setpriv` shim, so the binary no longer exists in the container filesystem. Image scanners still list it from the base layer; revisit with the next upstream image |
+
+MARA's ZAP API scans (27 Nov 2026, local stack): `openapi.yaml` and `mobile.yaml` without FAIL-level alerts after F-13; two warnings remain (plain HTTP locally; non-JSON 400 for junk on the API root, which Caddy doesn't route in production). MARA added no new open finding on the server side; the app's findings are in [masvs-l1.md](masvs-l1.md#findings).
 
 Next assessment: before release 2 (public API, Peppol), or after any change to authentication or file handling.

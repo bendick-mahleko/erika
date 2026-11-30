@@ -55,11 +55,18 @@ jobs:
           MARA_UPLOAD_KEY_PASSWORD: ${{ secrets.MARA_UPLOAD_KEY_PASSWORD }}
         run: >
           flutter build appbundle --release
+          --obfuscate --split-debug-info=build/symbols
           --build-number=${{ github.run_number }}
           --dart-define=MARA_API_BASE_URL=${{ vars.MARA_API_BASE_URL }}
           --dart-define=MARA_SENTRY_DSN=${{ secrets.MARA_SENTRY_DSN }}
           --dart-define=MARA_ENVIRONMENT=${{ inputs.environment }}
       - run: tool/check_size.sh build/app/outputs/bundle/release/app-release.aab 60
+      # Obfuscated build (MARA Stage 11): keep the symbols to read stack traces in GlitchTip.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-symbols-${{ github.run_number }}
+          path: mobile/build/symbols
+          retention-days: 90
       - name: Remove the upload key
         if: always()
         run: rm -f "$RUNNER_TEMP/upload.jks"
@@ -98,12 +105,18 @@ jobs:
       - name: Build the IPA
         run: >
           flutter build ipa --release
+          --obfuscate --split-debug-info=build/symbols
           --build-number=${{ github.run_number }}
           --export-options-plist=ios/ExportOptions.plist
           --dart-define=MARA_API_BASE_URL=${{ vars.MARA_API_BASE_URL }}
           --dart-define=MARA_SENTRY_DSN=${{ secrets.MARA_SENTRY_DSN }}
           --dart-define=MARA_ENVIRONMENT=${{ inputs.environment }}
       - run: tool/check_size.sh "$(ls build/ios/ipa/*.ipa)" 60
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-symbols-${{ github.run_number }}
+          path: mobile/build/symbols
+          retention-days: 90
       - uses: apple-actions/upload-testflight-build@v3
         with:
           app-path: mobile/build/ios/ipa/mara.ipa
