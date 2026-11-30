@@ -33,6 +33,13 @@ object DraftChecks {
             }
 
             if (c.format == null) add(Problem("format", "REQUIRED"))
+            // M-IV-08: a final invoice deducts at least one partial invoice; only a final invoice deducts.
+            val type = if (kind == InvoiceKind.INVOICE) c.invoiceType else null
+            if (type == InvoiceType.FINAL && c.deductedInvoiceIds.isEmpty()) add(Problem("deductedInvoiceIds", "REQUIRED"))
+            if (kind == InvoiceKind.INVOICE && type != InvoiceType.FINAL && c.deductedInvoiceIds.isNotEmpty()) {
+                add(Problem("deductedInvoiceIds", "INVALID"))
+            }
+            if (type == InvoiceType.FINAL && c.customerId == null) add(Problem("customerId", "REQUIRED"))
             addAll(settings.problems(seller, c.isXRechnung))
 
             val b = c.buyer

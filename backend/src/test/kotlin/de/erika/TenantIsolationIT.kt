@@ -42,7 +42,7 @@ class TenantIsolationIT : ApiIntegrationTest() {
     }
 
     /** Operations reachable without a session: health and the sign-in flow only. */
-    private val publicAllowed = Regex("^/(health|auth/.*|public/report-verifications/.*)$")
+    private val publicAllowed = Regex("^/(health|auth/.*|public/report-verifications/.*|public/calendar/.*)$")
 
     @BeforeAll
     fun tenants() {
@@ -151,6 +151,19 @@ class TenantIsolationIT : ApiIntegrationTest() {
                 "/api/v1/work-orders",
                 mapOf("customerId" to customerB, "siteId" to siteB, "title" to "Auftrag von B", "assigneeIds" to listOf(userB.userId)),
             )
+        // MARA Release 1.1: a recurring service job of B.
+        val recurringWorkOrderB =
+            createdByB(
+                "/api/v1/recurring-work-orders",
+                mapOf(
+                    "name" to "Wartung von B",
+                    "customerId" to customerB,
+                    "title" to "Wartung",
+                    "assigneeIds" to emptyList<String>(),
+                    "interval" to "YEARLY",
+                    "nextDue" to "2030-01-15",
+                ),
+            )
         // MARA Stage 3: a phone of B.
         val deviceB = UUID.randomUUID()
         TestDatabase.update(
@@ -199,6 +212,7 @@ class TenantIsolationIT : ApiIntegrationTest() {
                 "senderId" to senderB.toString(),
                 "intakeId" to intakeB.toString(),
                 "recurringId" to recurringB.toString(),
+                "recurringWorkOrderId" to recurringWorkOrderB,
             )
         markersB =
             setOf(userB.workspaceId.toString(), userB.userId.toString(), userB.email, "Tenant B GmbH", "berater-von-b@example.test") +

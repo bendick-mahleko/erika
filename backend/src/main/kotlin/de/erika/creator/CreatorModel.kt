@@ -15,6 +15,12 @@ enum class InvoiceKind(
     CREDIT_NOTE(Invoice.TYPE_CREDIT_NOTE),
     CANCELLATION(Invoice.TYPE_CREDIT_NOTE),
     CORRECTION(Invoice.TYPE_CORRECTED_INVOICE),
+
+    /** Abschlagsrechnung (MARA Release 1.1, M-IV-08). */
+    PARTIAL(Invoice.TYPE_PARTIAL_INVOICE),
+
+    /** Schlussrechnung: the whole service, minus earlier partial invoices (§ 14 Abs. 5 UStG). */
+    FINAL(Invoice.TYPE_COMMERCIAL_INVOICE),
     ;
 
     /** Credit notes and cancellations are numbered with the credit-note pattern. */
@@ -25,6 +31,15 @@ enum class InvoiceKind(
 }
 
 enum class DraftState { DRAFT, ISSUING, ISSUED }
+
+/** What an invoice draft becomes when issued (MARA Release 1.1, M-IV-08). */
+enum class InvoiceType(
+    val kind: InvoiceKind,
+) {
+    INVOICE(InvoiceKind.INVOICE),
+    PARTIAL(InvoiceKind.PARTIAL),
+    FINAL(InvoiceKind.FINAL),
+}
 
 /** How VAT applies to a customer's invoices (CR-04); Kleinunternehmer is a seller setting. */
 enum class VatTreatment { DOMESTIC, REVERSE_CHARGE, INTRA_EU }
@@ -106,6 +121,10 @@ data class DraftContent(
     /** Work on a property: the 2-year retention note (§ 14 Abs. 4 Nr. 9 UStG) is printed for private customers. */
     val propertyRelated: Boolean = false,
     val source: DraftSource? = null,
+    /** Invoice, partial invoice or final invoice (only for invoice drafts). */
+    val invoiceType: InvoiceType = InvoiceType.INVOICE,
+    /** For a final invoice: the issued partial invoices it deducts. */
+    val deductedInvoiceIds: List<UUID> = emptyList(),
 ) {
     val isXRechnung: Boolean get() = format == OutputFormat.XRECHNUNG_CII || format == OutputFormat.XRECHNUNG_UBL
 }

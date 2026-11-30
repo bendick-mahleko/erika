@@ -63,6 +63,11 @@ internal class MaraFeatureGuard(
                 "/api/v1/staff",
                 "/api/v1/checklist-templates",
                 "/api/v1/work-orders",
+                // MARA Release 1.1: recurring service jobs and calendar feeds.
+                "/api/v1/recurring-work-orders",
+                "/api/v1/calendar-feed",
+                "/api/v1/public/calendar",
+                "/api/v1/mobile/calendar-feed",
                 // MARA Stage 3: device sign-in, the device status and the owner's device list.
                 "/api/v1/devices",
                 "/api/v1/mobile/auth",

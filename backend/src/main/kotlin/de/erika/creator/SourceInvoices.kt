@@ -53,6 +53,8 @@ data class SourceInvoiceRequest(
     val periodEnd: LocalDate? = null,
     val propertyRelated: Boolean = false,
     val note: String? = null,
+    /** An Abschlagsrechnung (M-IV-08). */
+    val partial: Boolean = false,
 )
 
 /** Where an invoice made from a source stands, for the source's module. */
@@ -157,6 +159,7 @@ class SourceInvoices internal constructor(
                 privateCustomer = private,
                 propertyRelated = private && request.propertyRelated,
                 source = DraftSource(request.sourceModule, request.sourceIds),
+                invoiceType = if (request.partial) InvoiceType.PARTIAL else InvoiceType.INVOICE,
             )
         val id = UUID.randomUUID()
         drafts.insert(id, workspaceId, InvoiceKind.INVOICE, null, content, actorId)

@@ -18,6 +18,12 @@ export function ArticlesManager({ initial, canEdit }: { initial: Article[]; canE
   const format = useFormatter();
   const router = useRouter();
   const [articles, setArticles] = useState(initial);
+  // A refresh after a DATANORM import brings new server data: take it over (React's "adjust state on prop change").
+  const [shown, setShown] = useState(initial);
+  if (shown !== initial) {
+    setShown(initial);
+    setArticles(initial);
+  }
   const [editing, setEditing] = useState<Article | "new" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

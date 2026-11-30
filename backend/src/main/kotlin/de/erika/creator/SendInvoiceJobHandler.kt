@@ -164,6 +164,8 @@ class SendInvoiceJobHandler internal constructor(
                 InvoiceKind.CREDIT_NOTE, InvoiceKind.CANCELLATION -> "unsere Gutschrift"
                 InvoiceKind.CORRECTION -> "unsere korrigierte Rechnung"
                 InvoiceKind.INVOICE -> "unsere Rechnung"
+                InvoiceKind.PARTIAL -> "unsere Abschlagsrechnung"
+                InvoiceKind.FINAL -> "unsere Schlussrechnung"
             }
         val intro =
             delivery.message ?: "Guten Tag,\n\nanbei erhalten Sie $what ${issued.number} vom ${issued.issueDate.format(DATE)}.\n\n" +

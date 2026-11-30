@@ -16,6 +16,8 @@ class CustomerPdfSignature {
     this.comment,
     this.notSignedReason,
     this.png,
+    this.technicianName,
+    this.technicianPng,
   });
 
   final String kind;
@@ -29,6 +31,10 @@ class CustomerPdfSignature {
   final String? comment;
   final String? notSignedReason;
   final Uint8List? png;
+
+  /// The technician's own signature (MARA Release 1.1, M-MO-12), optional.
+  final String? technicianName;
+  final Uint8List? technicianPng;
 }
 
 /// The customer's PDF, rendered on the phone right after signing (M-MO-11), offline: the
@@ -138,6 +144,14 @@ Future<Uint8List> buildCustomerPdf({
             'Nicht unterschrieben am ${when.format(signature.signedAt.toLocal())}. Grund: ${text(signature.notSignedReason)}',
           ),
         if (signature.comment != null) pw.Text('Anmerkung: ${text(signature.comment)}'),
+        if (signature.technicianPng != null) ...[
+          pw.SizedBox(height: 8),
+          pw.Text('Monteur', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+          pw.Image(pw.MemoryImage(signature.technicianPng!), height: 70),
+          pw.Text(
+            '${text(signature.technicianName)}, ${when.format(signature.signedAt.toLocal())}',
+          ),
+        ],
         pw.SizedBox(height: 12),
         pw.Row(
           crossAxisAlignment: pw.CrossAxisAlignment.start,

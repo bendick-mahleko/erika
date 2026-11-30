@@ -85,6 +85,7 @@ class InvoiceIssuer internal constructor(
     meters: MeterRegistry,
     transactionManager: PlatformTransactionManager,
     private val clock: Clock = Clock.system(Creator.BERLIN),
+    private val deductionRepo: DeductionRepository,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val rejected = meters.counter("erika.creator.issue.rejected")
@@ -133,6 +134,7 @@ class InvoiceIssuer internal constructor(
         val settings = settingsRepo.find(ws)
         val seller = profiles.of(ws)
         val problems = DraftChecks.problems(draft.kind, draft.content, settings, seller)
+        val kind = draft.issueKind
         if (problems.isNotEmpty()) {
             throw IssueRejectedException(
                 problems.map {
@@ -145,10 +147,11 @@ class InvoiceIssuer internal constructor(
         val issueDate = draft.content.issueDate ?: today
         val format = Creator.formatOf(draft.content, settings)
 
-        val number = sequences.next(ws, settings.patternFor(draft.kind), issueDate, issuedRepo::numberTaken)
+        val deducted = deductions(draft, kind)
+        val number = sequences.next(ws, settings.patternFor(kind), issueDate, issuedRepo::numberTaken)
         val model =
             InvoiceAssembler.build(
-                draft.kind,
+                kind,
                 draft.content,
                 settings,
                 seller,
@@ -161,6 +164,7 @@ class InvoiceIssuer internal constructor(
                         listOf(message("ERIKA-ATTACHMENT-MISSING", "Ein Anhang der Rechnung ist nicht im Archiv.")),
                     )
                 },
+                deductions = deducted.map { InvoiceAssembler.Deduction(it.number, it.issueDate, it.net, it.tax, it.gross) },
             )
         // CR-08: the workspace's logo and accent colour on the readable PDF (ZUGFeRD only).
         val layout = PdfLayout(settingsRepo.logo(ws)?.first, settings.accentColor)
@@ -177,8 +181,8 @@ class InvoiceIssuer internal constructor(
                 id = draft.id,
                 workspaceId = ws,
                 number = number,
-                kind = draft.kind,
-                typeCode = draft.kind.typeCode,
+                kind = kind,
+                typeCode = kind.typeCode,
                 format = format,
                 documentId = documentId,
                 sha256 = stored.sha256,
@@ -202,6 +206,8 @@ class InvoiceIssuer internal constructor(
             ),
         )
         drafts.markIssued(draft.id)
+        // M-IV-08: each partial invoice is deducted once (primary key); a race loses here and rolls back.
+        deducted.forEach { deductionRepo.insert(ws, it.id, draft.id) }
         // System invoices (ERIKA's own, ADR 0033) are emailed in the same transaction as the issue.
         draft.sendTo.forEach { creator.getObject().requestSend(ws, actorId, draft.id, it, null, null) }
         if (draft.kind.cancelsOriginal && original != null) {
@@ -213,7 +219,7 @@ class InvoiceIssuer internal constructor(
                 actorId,
                 draft.id,
                 number,
-                draft.kind,
+                kind,
                 format.name,
                 documentId,
                 stored.sha256,
@@ -223,6 +229,62 @@ class InvoiceIssuer internal constructor(
         )
         issuedCount.increment()
         return number
+    }
+
+    /**
+     * The partial invoices a final invoice deducts (M-IV-08): issued partial invoices of the same
+     * customer, not cancelled and not deducted by another final invoice; together not more than the
+     * final invoice's total (checked after generating, in [IssueRejectedException] form).
+     */
+    private fun deductions(
+        draft: DraftRow,
+        kind: InvoiceKind,
+    ): List<IssuedRow> {
+        if (kind != InvoiceKind.FINAL) return emptyList()
+        val rows =
+            draft.content.deductedInvoiceIds
+                .distinct()
+                .map { issuedRepo.find(it) }
+        val statuses = documents.statuses(rows.mapNotNull { it?.documentId })
+        val taken = deductionRepo.deducted(draft.content.deductedInvoiceIds)
+        val problems =
+            rows.mapIndexedNotNull { i, row ->
+                when {
+                    row == null || row.kind != InvoiceKind.PARTIAL -> {
+                        message(
+                            "ERIKA-DEDUCTION-NOT-PARTIAL",
+                            "Eine abgezogene Rechnung ist keine ausgestellte Abschlagsrechnung.",
+                            "deductedInvoiceIds[$i]",
+                        )
+                    }
+
+                    row.customerId != draft.content.customerId -> {
+                        message(
+                            "ERIKA-DEDUCTION-OTHER-CUSTOMER",
+                            "Die Abschlagsrechnung ${row.number} gehört zu einem anderen Kunden.",
+                            "deductedInvoiceIds[$i]",
+                        )
+                    }
+
+                    statuses[row.documentId] == DocumentStatus.CANCELLED -> {
+                        message("ERIKA-DEDUCTION-CANCELLED", "Die Abschlagsrechnung ${row.number} ist storniert.", "deductedInvoiceIds[$i]")
+                    }
+
+                    row.id in taken -> {
+                        message(
+                            "ERIKA-DEDUCTION-USED",
+                            "Die Abschlagsrechnung ${row.number} ist schon in einer Schlussrechnung abgezogen.",
+                            "deductedInvoiceIds[$i]",
+                        )
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            }
+        if (problems.isNotEmpty()) throw IssueRejectedException(problems)
+        return rows.filterNotNull()
     }
 
     private fun reject(

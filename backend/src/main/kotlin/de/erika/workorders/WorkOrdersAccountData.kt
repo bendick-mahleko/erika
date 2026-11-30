@@ -19,6 +19,8 @@ internal class WorkOrdersAccountData(
         val ws = "WHERE workspace_id = current_workspace_id()"
         return mapOf(
             "sites" to jdbc.jsonRows(json, "SELECT * FROM site $ws ORDER BY created_at, id"),
+            "calendarFeeds" to jdbc.jsonRows(json, "SELECT user_id, created_at, last_used_at FROM calendar_feed $ws ORDER BY created_at"),
+            "recurringWorkOrders" to jdbc.jsonRows(json, "SELECT * FROM recurring_work_order $ws ORDER BY created_at, id"),
             "staffLevels" to jdbc.jsonRows(json, "SELECT * FROM staff_level $ws ORDER BY created_at, id"),
             "staffProfiles" to jdbc.jsonRows(json, "SELECT * FROM staff_profile $ws ORDER BY user_id"),
             "checklistTemplates" to jdbc.jsonRows(json, "SELECT * FROM checklist_template $ws ORDER BY created_at, id"),

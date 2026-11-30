@@ -173,6 +173,36 @@ class SignaturesIT : SignedReportTest() {
     }
 
     @Test
+    fun `the technician signs too - both signatures and the technician's name on the PDF (M-MO-12)`() {
+        val f = firm("sig-tech")
+        record(f)
+        val report = f.report()
+        val result =
+            sign(
+                f,
+                report,
+                extra =
+                    mapOf(
+                        "technicianSignaturePng" to png(),
+                        "technicianStrokes" to listOf(listOf(listOf(5, 5), listOf(50, 40))),
+                    ),
+            )
+        assertEquals("APPLIED", result.path("status").asString(), result.toString())
+        WorkerContext.drain()
+        val techName = TestDatabase.strings("SELECT technician_name FROM report_signature WHERE report_id = ?::uuid", report).single()
+        assertEquals("Test sig-tech-tech", techName, "the signed-in technician's name, set by the server")
+        val summary =
+            f.owner
+                .get("/api/v1/work-orders/${f.order}/report")
+                .tree
+                .path("report")
+        assertEquals(techName, summary.path("signature").path("technicianName").asString())
+        val pdf = f.owner.getBytes("/api/v1/reports/$report/pdf")
+        val text = Loader.loadPDF(pdf.second).use { PDFTextStripper().getText(it) }
+        assertTrue("Monteur" in text && techName in text && "Maria Sommer" in text, text)
+    }
+
+    @Test
     fun `a signature over different content is refused`() {
         val f = firm("sig-falsch")
         record(f)

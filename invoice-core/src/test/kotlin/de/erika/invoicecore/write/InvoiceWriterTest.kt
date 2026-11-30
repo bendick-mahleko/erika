@@ -4,8 +4,10 @@ import de.erika.invoicecore.InvoiceParser
 import de.erika.invoicecore.check.InvoiceChecks
 import de.erika.invoicecore.check.Severity
 import de.erika.invoicecore.model.Attachment
+import de.erika.invoicecore.model.DocumentTotals
 import de.erika.invoicecore.model.Invoice
 import de.erika.invoicecore.model.InvoiceFormat
+import de.erika.invoicecore.model.PrecedingInvoiceReference
 import de.erika.invoicecore.model.Profile
 import de.erika.invoicecore.model.SupportingDocument
 import de.erika.invoicecore.model.Syntax
@@ -79,6 +81,37 @@ class InvoiceWriterTest {
                     )
                     assertEquals(ModelDump.render(InvoiceWriter.prepare(source, format)), ModelDump.render(parsed))
                 }
+            }
+        }
+
+    @TestFactory
+    fun `partial and final invoices survive every format (type 326, BG-3, BT-113)`(): List<DynamicTest> =
+        OutputFormat.entries.map { format ->
+            dynamicTest("$format") {
+                val partial = CreatedInvoices.invoice(VatCase.STANDARD_19).copy(typeCode = Invoice.TYPE_PARTIAL_INVOICE)
+                val parsedPartial = InvoiceParser.parse(InvoiceWriter.write(partial, format)).invoice!!
+                assertEquals("326", parsedPartial.typeCode)
+                assertEquals("Abschlagsrechnung", ZugferdPdf.titleOf(parsedPartial))
+
+                val final =
+                    CreatedInvoices.invoice(VatCase.STANDARD_19).copy(
+                        precedingInvoices =
+                            listOf(
+                                PrecedingInvoiceReference("AR-2027-0001", java.time.LocalDate.of(2027, 3, 1)),
+                                PrecedingInvoiceReference("AR-2027-0002", java.time.LocalDate.of(2027, 4, 1)),
+                            ),
+                        totals = DocumentTotals(paidAmount = java.math.BigDecimal("500.00")),
+                    )
+                val prepared = InvoiceWriter.prepare(final, format)
+                val parsed = InvoiceParser.parse(InvoiceWriter.write(final, format)).invoice!!
+                assertEquals(0, java.math.BigDecimal("500.00").compareTo(parsed.totals.paidAmount), "BT-113")
+                val due = prepared.totals.totalWithVat!!.subtract(java.math.BigDecimal("500.00"))
+                assertEquals(0, due.compareTo(parsed.totals.amountDue), "BT-115")
+                // CII D16B carries one preceding invoice (the first); UBL all of them.
+                val expected = if (format == OutputFormat.XRECHNUNG_UBL) listOf("AR-2027-0001", "AR-2027-0002") else listOf("AR-2027-0001")
+                assertEquals(expected, parsed.precedingInvoices.map { it.number })
+                assertEquals("Schlussrechnung", ZugferdPdf.titleOf(parsed))
+                assertEquals("Rechnung", ZugferdPdf.titleOf(CreatedInvoices.invoice(VatCase.STANDARD_19)))
             }
         }
 

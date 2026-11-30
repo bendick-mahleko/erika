@@ -3,6 +3,7 @@ package de.erika.workorders
 import de.erika.creator.CustomerDirectory
 import de.erika.identity.WorkforceMember
 import de.erika.identity.WorkspaceContacts
+import de.erika.platform.web.ErikaException
 import de.erika.platform.web.Etags
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -257,6 +258,14 @@ internal class WorkOrders(
         events.publishEvent(WorkOrdersChanged(workspaceId, actorId, "work_order", id, created = false))
         return orders.find(id) ?: throw WorkOrderErrors.notFound("WORK_ORDER")
     }
+
+    /**
+     * Checks customer, site, checklist and people as for a new work order (recurring service jobs,
+     * M-OF-07). A failed check doesn't mark the caller's transaction for rollback, so the daily
+     * run can pause one job and go on with the others.
+     */
+    @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = [ErikaException::class])
+    fun validate(change: WorkOrderChange) = check(change, current = null)
 
     private fun check(
         change: WorkOrderChange,

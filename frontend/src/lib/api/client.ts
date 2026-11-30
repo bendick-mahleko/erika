@@ -298,6 +298,17 @@ export async function fetchReportInvoicingSettings(): Promise<ReportInvoicingSet
 // MARA Stage 10: the add-on (trial, booking, seats).
 export type MaraAddon = components["schemas"]["MaraAddon"];
 
+// MARA Release 1.1: recurring service jobs.
+export type RecurringWorkOrder = components["schemas"]["RecurringWorkOrder"];
+
+export async function fetchRecurringWorkOrders(): Promise<RecurringWorkOrder[]> {
+  return (await authed((init) => api.GET("/recurring-work-orders", init)))?.items ?? [];
+}
+
+export async function fetchCalendarFeed(): Promise<components["schemas"]["CalendarFeed"] | null> {
+  return (await authed((init) => api.GET("/calendar-feed", init))) ?? null;
+}
+
 export async function fetchMaraAddon(): Promise<MaraAddon | null> {
   return (await authed((init) => api.GET("/billing/addons/mara", init))) ?? null;
 }

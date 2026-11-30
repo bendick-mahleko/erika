@@ -259,7 +259,11 @@
     "MARA_TRIAL_USED": "Die Probezeit für MARA wurde schon genutzt. Buchen Sie das Zusatzmodul, um weiterzuarbeiten.",
     "MARA_ALREADY_BOOKED": "MARA ist bereits gebucht.",
     "MARA_NOT_OFFERED": "Das Zusatzmodul MARA wird hier nicht angeboten.",
-    "WORKS_COUNCIL_NOTICE_REQUIRED": "Bitte bestätigen Sie zuerst den Hinweis zum Betriebsrat und zur Information der Beschäftigten."
+    "WORKS_COUNCIL_NOTICE_REQUIRED": "Bitte bestätigen Sie zuerst den Hinweis zum Betriebsrat und zur Information der Beschäftigten.",
+    "MARKUP_INVALID": "Der Aufschlag muss eine Zahl zwischen 0 und 1000 % sein.",
+    "DATANORM_EMPTY": "Die Datei enthält keine DATANORM-Artikel- oder Preissätze.",
+    "ENCODING_INVALID": "Unbekannte Zeichenkodierung.",
+    "RECURRING_WORK_ORDER_NOT_FOUND": "Diesen wiederkehrenden Auftrag gibt es nicht (mehr)."
   },
   "Inbox": {
     "title": "Eingang",
@@ -502,7 +506,9 @@
       "INVOICE": "Rechnung",
       "CREDIT_NOTE": "Gutschrift",
       "CANCELLATION": "Stornorechnung",
-      "CORRECTION": "Rechnungskorrektur"
+      "CORRECTION": "Rechnungskorrektur",
+      "PARTIAL": "Abschlagsrechnung",
+      "FINAL": "Schlussrechnung"
     },
     "format": {
       "XRECHNUNG_CII": "XRechnung (CII)",
@@ -659,7 +665,17 @@
       "unitCode": "Einheit",
       "netPrice": "Einzelpreis",
       "vatRate": "USt.-Satz"
-    }
+    },
+    "invoiceType": "Rechnungsart",
+    "invoiceTypeHint": {
+      "INVOICE": "Eine Rechnung über die ganze Leistung.",
+      "PARTIAL": "Eine Abschlagsrechnung über einen Teil der Leistung (Rechnungsart 326). Sie wird später in der Schlussrechnung abgezogen.",
+      "FINAL": "Die Schlussrechnung über die ganze Leistung; die ausgewählten Abschlagsrechnungen werden mit Betrag und Umsatzsteuer abgezogen (§ 14 Abs. 5 UStG)."
+    },
+    "deductions": "Abzuziehende Abschlagsrechnungen",
+    "deductionsNeedCustomer": "Wählen Sie zuerst den Kunden.",
+    "deductionsNone": "Für diesen Kunden gibt es keine offenen Abschlagsrechnungen.",
+    "deductionLabel": "Nr. {number} vom {date}, brutto {gross}"
   },
   "Issued": {
     "number": "Nummer",
@@ -1181,7 +1197,8 @@
       "state": "Berichtsstatus",
       "value": "Antwort"
     },
-    "invoicing": "Abrechnen"
+    "invoicing": "Abrechnen",
+    "recurring": "Wiederkehrend"
   },
   "Reports": {
     "locale": "de",
@@ -1246,7 +1263,8 @@
     "versions": "Versionen:",
     "invoiced": "Abgerechnet mit Rechnung {number}",
     "invoicing": "Rechnung wird erstellt",
-    "invoiceOverdue": "überfällig"
+    "invoiceOverdue": "überfällig",
+    "technicianSigned": "Auch vom Monteur unterschrieben: {name}"
   },
   "Verify": {
     "title": "Arbeitsbericht prüfen",
@@ -1374,7 +1392,8 @@
     "timesFrom": "Von",
     "timesTo": "Bis",
     "timesDownload": "CSV herunterladen",
-    "settingsLink": "Abrechnungseinheit und Anfahrt einstellen"
+    "settingsLink": "Abrechnungseinheit und Anfahrt einstellen",
+    "partial": "Als Abschlagsrechnung ausstellen (die Schlussrechnung erstellen Sie später in der Rechnungserstellung)"
   },
   "ReportInvoicingSettings": {
     "title": "Abrechnung von Berichten",
@@ -1455,5 +1474,65 @@
       "READ_ONLY": "MARA ist nur lesbar: Die Probezeit ist abgelaufen oder MARA wurde gekündigt."
     },
     "bannerLink": "Zur Abrechnung"
+  },
+  "Datanorm": {
+    "title": "Artikel aus DATANORM importieren",
+    "intro": "Laden Sie die DATANORM-Datei Ihres Großhändlers hoch (DATANORM 4 oder 5, bis 20 MB). Artikel werden über die Artikelnummer zugeordnet: neue angelegt, vorhandene mit Bezeichnung, Einheit und Preisen aktualisiert, gelöschte archiviert. Der Preis aus der Datei wird zum Einkaufspreis; der Verkaufspreis ist Einkaufspreis plus Aufschlag.",
+    "file": "DATANORM-Datei",
+    "markup": "Aufschlag (%)",
+    "encoding": "Zeichenkodierung",
+    "encodings": {
+      "CP850": "DOS (CP850, üblich)",
+      "ISO_8859_1": "Windows/ISO-8859-1",
+      "UTF_8": "UTF-8"
+    },
+    "import": "Importieren",
+    "result": "{created} neu, {updated} aktualisiert, {pricesUpdated} Preise geändert, {archived} archiviert, {skipped} übersprungen.",
+    "problem": "Zeile {line} konnte nicht gelesen werden."
+  },
+  "CalendarFeed": {
+    "title": "Aufträge im eigenen Kalender",
+    "intro": "Ein Kalender-Abo (iCal) mit Ihren eingeplanten Aufträgen für Outlook, Google oder Apple. Nur lesen; wer die Adresse kennt, kann ihn lesen.",
+    "create": "Kalender-Adresse erstellen",
+    "renew": "Neue Adresse erstellen",
+    "renewConfirm": "Eine neue Adresse erstellen? Die bisherige funktioniert dann nicht mehr.",
+    "delete": "Abo abschalten",
+    "url": "Kalender-Adresse",
+    "urlHint": "Fügen Sie diese Adresse in Ihrem Kalender als Abo hinzu. Sie wird nur jetzt angezeigt.",
+    "lastUsed": "Zuletzt abgerufen: {date}"
+  },
+  "RecurringWorkOrders": {
+    "title": "Wiederkehrende Aufträge",
+    "intro": "Zum Beispiel die jährliche Heizungswartung: ERIKA legt den Auftrag rechtzeitig vor dem Fälligkeitstermin an, ohne Uhrzeit; Sie planen ihn dann im Kalender.",
+    "new": "Wiederkehrenden Auftrag anlegen",
+    "name": "Bezeichnung",
+    "customer": "Kunde",
+    "choose": "Bitte wählen",
+    "workTitle": "Titel des Auftrags",
+    "description": "Beschreibung",
+    "interval": "Rhythmus",
+    "intervals": {
+      "MONTHLY": "monatlich",
+      "QUARTERLY": "vierteljährlich",
+      "HALF_YEARLY": "halbjährlich",
+      "YEARLY": "jährlich"
+    },
+    "nextDue": "Nächste Fälligkeit",
+    "leadDays": "Anlegen … Tage vorher",
+    "nextCreation": "Wird angelegt am",
+    "checklist": "Checkliste",
+    "noChecklist": "keine",
+    "assignees": "Zuständig",
+    "active": "Aktiv",
+    "paused": "pausiert",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "actions": "Aktionen",
+    "deleteConfirm": "„{name}“ löschen? Bereits angelegte Aufträge bleiben.",
+    "saved": "„{name}“ gespeichert.",
+    "deleted": "„{name}“ gelöscht.",
+    "empty": "Noch keine wiederkehrenden Aufträge."
   }
 }

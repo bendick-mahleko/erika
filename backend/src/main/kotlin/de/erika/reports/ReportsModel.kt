@@ -53,6 +53,10 @@ data class ReportSignature(
     val createdBy: UUID,
     val deviceId: UUID?,
     val pdfSha256: String? = null,
+    /** The technician's own signature (M-MO-12), optional. */
+    val technicianName: String? = null,
+    val technicianSignaturePng: ByteArray? = null,
+    val technicianStrokes: String? = null,
 )
 
 /** The archived master PDF of a signed report (audit only; no sync change). */

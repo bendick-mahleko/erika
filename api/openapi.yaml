@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ERIKA API
-  version: 0.14.0
+  version: 0.15.0
   summary: E-Rechnung Inbox & Creator
   description: |
     Contract for the ERIKA back end. This file is the source of truth:
@@ -1299,6 +1299,36 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Customer" }
         default: { $ref: "#/components/responses/Problem" }
+  /articles/datanorm:
+    post:
+      tags: [articles]
+      operationId: importDatanorm
+      summary: Import a wholesaler's DATANORM 4 or 5 file into the articles (MARA Release 1.1, M-OF-06)
+      description: |
+        Form fields: `file` (the DATANORM file, at most 20 MB), `markupPercent` (selling price =
+        the file's price + markup; default 0), optional `encoding` (CP850, the usual one, ISO_8859_1 or
+        UTF_8; a file that is valid UTF-8 is read as UTF-8 anyway). Articles are matched by
+        article number: new ones are created (19 % VAT), existing ones get name, unit, purchase
+        and selling price; delete records archive them; price records (`P`) change prices only.
+        Repeating an import changes nothing further. Phones get the articles with their next sync.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                markupPercent: { $ref: "#/components/schemas/Decimal" }
+                encoding: { type: string, enum: [CP850, ISO_8859_1, UTF_8] }
+      responses:
+        "200":
+          description: What the import did.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DatanormImportResult" }
+        default: { $ref: "#/components/responses/Problem" }
   /articles:
     get:
       tags: [articles]
@@ -1705,6 +1735,147 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ChecklistTemplate" }
         default: { $ref: "#/components/responses/Problem" }
+  /calendar-feed:
+    get:
+      tags: [workorders]
+      operationId: getCalendarFeed
+      summary: Whether the signed-in user has a calendar feed of their work orders (MARA Release 1.1)
+      responses:
+        "200":
+          description: The feed's state (the URL is shown only when it is made).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalendarFeed" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [workorders]
+      operationId: renewCalendarFeed
+      summary: Make (or replace) the user's calendar feed URL
+      description: |
+        An iCal URL (read-only) with the work orders assigned to the user, from 30 days back to
+        180 days ahead, for Outlook, Google or Apple calendars. Anyone with the URL can read it,
+        so it is shown once; a new one replaces the old.
+      responses:
+        "200":
+          description: The new URL.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalendarFeedUrl" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [workorders]
+      operationId: deleteCalendarFeed
+      summary: Switch the user's calendar feed off (its URL stops working)
+      responses:
+        "204": { description: Deleted. }
+        default: { $ref: "#/components/responses/Problem" }
+  /public/calendar/{feedToken}:
+    get:
+      tags: [workorders]
+      operationId: getCalendarFeedIcs
+      summary: A user's work orders as iCal (RFC 5545), for calendar apps
+      description: |
+        Without a session: the token in the URL is the access. Events carry the work order's
+        title, time and address; no prices, notes or report content. 404 for an unknown or
+        switched-off feed.
+      security: []
+      parameters:
+        - name: feedToken
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+      responses:
+        "200":
+          description: The calendar.
+          content:
+            text/calendar:
+              schema: { type: string, format: binary }
+        default: { $ref: "#/components/responses/Problem" }
+  /recurring-work-orders:
+    get:
+      tags: [workorders]
+      operationId: listRecurringWorkOrders
+      summary: Recurring service jobs, e.g. the annual boiler maintenance (M-OF-07)
+      responses:
+        "200":
+          description: Active first, then by next due date.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecurringWorkOrderList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [workorders]
+      operationId: createRecurringWorkOrder
+      summary: Set up a recurring service job
+      description: |
+        Every day the worker creates the work order of each job whose next due date is at most
+        `leadDays` away, without a time (the office plans it in the calendar), and moves the due
+        date on by the interval. A missed day is caught up; a due date is never created twice.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RecurringWorkOrderInput" }
+            example: { name: "Jährliche Heizungswartung Familie Brandt", customerId: "4c9f3b2a-1d7e-4f6a-9b8c-2e5d7a1f3c90", title: "Wartung Gasheizung", checklistTemplateId: "7b2e9c1d-3f4a-4e8b-a6c5-1d9f2e3b4a70", assigneeIds: [], interval: "YEARLY", nextDue: "2027-10-15", leadDays: 21, active: true }
+      responses:
+        "201":
+          description: Created.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecurringWorkOrder" }
+        default: { $ref: "#/components/responses/Problem" }
+  /recurring-work-orders/{recurringWorkOrderId}:
+    get:
+      tags: [workorders]
+      operationId: getRecurringWorkOrder
+      summary: One recurring service job
+      parameters:
+        - $ref: "#/components/parameters/RecurringWorkOrderId"
+      responses:
+        "200":
+          description: The job.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecurringWorkOrder" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [workorders]
+      operationId: updateRecurringWorkOrder
+      summary: Change, pause or resume a recurring service job
+      description: Needs `If-Match`. Work orders already created stay as they are.
+      parameters:
+        - $ref: "#/components/parameters/RecurringWorkOrderId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RecurringWorkOrderInput" }
+            example: { name: "Jährliche Heizungswartung Familie Brandt", customerId: "4c9f3b2a-1d7e-4f6a-9b8c-2e5d7a1f3c90", title: "Wartung Gasheizung", checklistTemplateId: "7b2e9c1d-3f4a-4e8b-a6c5-1d9f2e3b4a70", assigneeIds: [], interval: "YEARLY", nextDue: "2027-10-15", leadDays: 21, active: true }
+      responses:
+        "200":
+          description: Saved.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecurringWorkOrder" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [workorders]
+      operationId: deleteRecurringWorkOrder
+      summary: Delete a recurring service job (its work orders stay)
+      parameters:
+        - $ref: "#/components/parameters/RecurringWorkOrderId"
+      responses:
+        "204": { description: Deleted. }
+        default: { $ref: "#/components/responses/Problem" }
   /work-orders:
     get:
       tags: [workorders]
@@ -2071,6 +2242,23 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Invoice" }
+        default: { $ref: "#/components/responses/Problem" }
+  /invoices/partials:
+    get:
+      tags: [invoices]
+      operationId: listOpenPartialInvoices
+      summary: Issued partial invoices of a customer that no final invoice deducts yet (M-IV-08)
+      parameters:
+        - name: customerId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Oldest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartialInvoiceList" }
         default: { $ref: "#/components/responses/Problem" }
   /invoices/overdue:
     get:
@@ -2612,6 +2800,11 @@ components:
       schema: { type: string, format: uuid }
     DeviceId:
       name: deviceId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RecurringWorkOrderId:
+      name: recurringWorkOrderId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -3590,6 +3783,86 @@ components:
         version: { type: integer, format: int32 }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    DatanormImportResult:
+      type: object
+      required: [created, updated, archived, pricesUpdated, skipped, problems]
+      properties:
+        created: { type: integer, format: int32 }
+        updated: { type: integer, format: int32 }
+        archived: { type: integer, format: int32 }
+        pricesUpdated: { type: integer, format: int32 }
+        skipped: { type: integer, format: int32, description: "Records without a price, or deletes and prices of unknown articles" }
+        problems:
+          type: array
+          description: Lines that couldn't be read (at most 50).
+          items:
+            type: object
+            required: [line, reason]
+            properties:
+              line: { type: integer, format: int32 }
+              reason: { type: string }
+    CalendarFeed:
+      type: object
+      required: [active]
+      properties:
+        active: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        lastUsedAt: { type: string, format: date-time }
+    CalendarFeedUrl:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, format: uri }
+    ServiceInterval:
+      type: string
+      enum: [MONTHLY, QUARTERLY, HALF_YEARLY, YEARLY]
+    RecurringWorkOrderInput:
+      type: object
+      required: [name, customerId, title, assigneeIds, interval, nextDue]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        customerId: { type: string, format: uuid }
+        siteId: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 200, description: "Title of each work order" }
+        description: { type: string, maxLength: 4000 }
+        checklistTemplateId: { type: string, format: uuid }
+        assigneeIds:
+          type: array
+          maxItems: 20
+          items: { type: string, format: uuid }
+        interval: { $ref: "#/components/schemas/ServiceInterval" }
+        nextDue: { type: string, format: date, description: "When the next service is due" }
+        leadDays: { type: integer, format: int32, minimum: 0, maximum: 90, default: 14, description: "Create the work order this many days before it is due" }
+        active: { type: boolean, default: true }
+    RecurringWorkOrder:
+      type: object
+      required: [id, version, name, customerId, title, assigneeIds, interval, nextDue, leadDays, active, nextCreation]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, format: int32 }
+        name: { type: string }
+        customerId: { type: string, format: uuid }
+        siteId: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        checklistTemplateId: { type: string, format: uuid }
+        assigneeIds:
+          type: array
+          items: { type: string, format: uuid }
+        interval: { $ref: "#/components/schemas/ServiceInterval" }
+        nextDue: { type: string, format: date }
+        leadDays: { type: integer, format: int32 }
+        active: { type: boolean }
+        nextCreation: { type: string, format: date, description: "When the worker creates the next work order" }
+        lastDue: { type: string, format: date }
+        lastWorkOrderId: { type: string, format: uuid }
+    RecurringWorkOrderList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/RecurringWorkOrder" }
     WorkOrderList:
       type: object
       required: [items]
@@ -3629,6 +3902,7 @@ components:
         verificationCode: { type: string }
         pdfAvailable: { type: boolean, description: "The archived PDF exists (GET /reports/{id}/pdf)" }
         emailed: { type: boolean, description: "The PDF was emailed to the customer" }
+        technicianName: { type: string, description: "The technician who signed as well (MARA Release 1.1, M-MO-12)" }
     ReportInvoiceInfo:
       type: object
       required: [invoiceId, state, overdue]
@@ -3779,6 +4053,7 @@ components:
           items: { $ref: "#/components/schemas/ReportInvoiceLine" }
         propertyRelated: { type: boolean, description: "Work on a property (private customers: 2-year retention note)" }
         format: { $ref: "#/components/schemas/InvoiceFormat" }
+        partial: { type: boolean, description: "An Abschlagsrechnung (type 326) for these reports (MARA Release 1.1, M-IV-08); the Schlussrechnung is made in the invoice creator" }
     ReportInvoiceCreated:
       type: object
       required: [invoiceId]
@@ -4094,10 +4369,26 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/Article" }
+    PartialInvoiceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [invoiceId, number, issueDate, net, tax, gross]
+            properties:
+              invoiceId: { type: string, format: uuid }
+              number: { type: string }
+              issueDate: { type: string, format: date }
+              net: { type: string }
+              tax: { type: string }
+              gross: { type: string }
     InvoiceKind:
       type: string
-      description: "INVOICE (380), CREDIT_NOTE and CANCELLATION (381), CORRECTION (384)."
-      enum: [INVOICE, CREDIT_NOTE, CANCELLATION, CORRECTION]
+      description: "INVOICE (380), CREDIT_NOTE and CANCELLATION (381), CORRECTION (384), PARTIAL (326, Abschlagsrechnung), FINAL (380, Schlussrechnung)."
+      enum: [INVOICE, CREDIT_NOTE, CANCELLATION, CORRECTION, PARTIAL, FINAL]
     InvoiceState:
       type: string
       description: DRAFT (editable), ISSUING (being numbered, generated and validated), ISSUED (frozen).
@@ -4134,6 +4425,20 @@ components:
       type: object
       description: The editable content of a draft. Everything is optional while editing; `problems` lists what issuing needs.
       properties:
+        invoiceType:
+          type: string
+          enum: [INVOICE, PARTIAL, FINAL]
+          description: |
+            For invoice drafts (MARA Release 1.1, M-IV-08): INVOICE (default); PARTIAL, an
+            Abschlagsrechnung (type code 326); FINAL, a Schlussrechnung for the whole service that
+            deducts the partial invoices in `deductedInvoiceIds` (BG-3, BT-113 and a note listing
+            their amounts and VAT, § 14 Abs. 5 UStG). CII formats carry only the first partial
+            invoice in BG-3; the note lists all.
+        deductedInvoiceIds:
+          type: array
+          maxItems: 50
+          items: { type: string, format: uuid }
+          description: For FINAL only. Issued partial invoices of the same customer, each deductible once (`GET /invoices/partials`).
         format: { $ref: "#/components/schemas/InvoiceFormat" }
         customerId: { type: string, format: uuid }
         buyer: { $ref: "#/components/schemas/BuyerData" }

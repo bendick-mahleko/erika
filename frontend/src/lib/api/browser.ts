@@ -108,3 +108,6 @@ export type TravelMode = components["schemas"]["TravelMode"];
 export type OverdueInvoice = components["schemas"]["OverdueInvoice"];
 // MARA Stage 10: the add-on.
 export type MaraAddon = components["schemas"]["MaraAddon"];
+// MARA Release 1.1.
+export type RecurringWorkOrder = components["schemas"]["RecurringWorkOrder"];
+export type RecurringWorkOrderInput = components["schemas"]["RecurringWorkOrderInput"];

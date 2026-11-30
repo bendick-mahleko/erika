@@ -71,6 +71,9 @@ public data class Invoice(
 
     public companion object {
         public const val TYPE_COMMERCIAL_INVOICE: String = "380"
+
+        /** Partial invoice (Abschlagsrechnung), UNTDID 1001 code 326; since 0.7.0. */
+        public const val TYPE_PARTIAL_INVOICE: String = "326"
         public const val TYPE_CREDIT_NOTE: String = "381"
         public const val TYPE_CORRECTED_INVOICE: String = "384"
         public const val TYPE_SELF_BILLED_INVOICE: String = "389"

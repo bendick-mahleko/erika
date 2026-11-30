@@ -224,6 +224,7 @@ class ReportInvoicing internal constructor(
         lines: List<InvoiceLineDraft>,
         propertyRelated: Boolean,
         format: OutputFormat?,
+        partial: Boolean = false,
     ): UUID {
         val selected = selected(reportIds)
         if (selected.any { it.pdfSha256 == null }) {
@@ -272,6 +273,7 @@ class ReportInvoicing internal constructor(
                     periodStart = start.takeIf { start != end },
                     periodEnd = end.takeIf { start != end },
                     propertyRelated = propertyRelated,
+                    partial = partial,
                     note =
                         "Leistungen laut " + (if (selected.size == 1) "Arbeitsbericht " else "Arbeitsberichten ") +
                             selected.joinToString(", ") { it.verificationCode } + ".",
@@ -286,7 +288,7 @@ class ReportInvoicing internal constructor(
     @EventListener
     @Transactional(propagation = Propagation.MANDATORY)
     fun on(event: InvoiceIssued) {
-        if (event.kind != InvoiceKind.INVOICE) return
+        if (event.kind !in setOf(InvoiceKind.INVOICE, InvoiceKind.PARTIAL, InvoiceKind.FINAL)) return
         repo.workOrdersOf(event.invoiceId).forEach { workOrders.markInvoiced(event.workspaceId, event.actorId, it) }
     }
 

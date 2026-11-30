@@ -183,6 +183,7 @@ internal class ReportsController(
                                     verificationCode = s.verificationCode,
                                     pdfAvailable = s.pdfSha256 != null,
                                     emailed = repo.deliveryCount(report.id) > 0,
+                                    technicianName = s.technicianName,
                                 )
                             },
                         invoice =

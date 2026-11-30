@@ -7,7 +7,7 @@ export async function WorkOrdersNav({
   current,
   canEdit,
 }: {
-  current: "list" | "calendar" | "new" | "invoicing" | null;
+  current: "list" | "calendar" | "new" | "recurring" | "invoicing" | null;
   canEdit: boolean;
 }) {
   const t = await getTranslations("WorkOrders");
@@ -19,6 +19,7 @@ export async function WorkOrdersNav({
     ["list", "/work-orders", t("list")],
     ["calendar", "/work-orders/calendar", t("calendar")],
     ...(canEdit ? [["new", "/work-orders/new", t("new")] as const] : []),
+    ["recurring", "/work-orders/recurring", t("recurring")] as const,
     ...(canEdit ? [["invoicing", "/work-orders/invoicing", t("invoicing")] as const] : []),
   ] as const;
   return (

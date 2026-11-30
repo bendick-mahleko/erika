@@ -71,6 +71,8 @@ class MultipartFile(
     val fileName: String,
     val contentType: String,
     val bytes: ByteArray,
+    /** Further form fields sent before the file (e.g. the DATANORM markup). */
+    val fields: Map<String, String> = emptyMap(),
 ) {
     companion object {
         /** A 1×1 PNG: the sample body for multipart operations in the contract-driven harnesses. */
@@ -144,8 +146,12 @@ class TestClient(
             } else if (body is MultipartFile) {
                 val boundary = "erika-test-" + java.util.UUID.randomUUID()
                 builder.header("Content-Type", "multipart/form-data; boundary=$boundary")
+                val fields =
+                    body.fields.entries.joinToString("") { (name, value) ->
+                        "--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n"
+                    }
                 val head =
-                    "--$boundary\r\nContent-Disposition: form-data; name=\"${body.field}\"; filename=\"${body.fileName}\"\r\n" +
+                    fields + "--$boundary\r\nContent-Disposition: form-data; name=\"${body.field}\"; filename=\"${body.fileName}\"\r\n" +
                         "Content-Type: ${body.contentType}\r\n\r\n"
                 HttpRequest.BodyPublishers.ofByteArray(
                     head.toByteArray() + body.bytes + "\r\n--$boundary--\r\n".toByteArray(),

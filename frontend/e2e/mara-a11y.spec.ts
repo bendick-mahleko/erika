@@ -10,7 +10,9 @@ test.describe("MARA office pages are accessible (full stack)", () => {
   test.skip(() => process.env.E2E_EXPECT_API !== "true", "API not part of this run");
   test.setTimeout(180_000);
 
-  test("work orders, calendar, report, invoicing, settings, billing and the legal pages", async ({ page }) => {
+  test("work orders, calendar, recurring jobs, articles, report, invoicing, settings, billing and the legal pages", async ({
+    page,
+  }) => {
     await signedInAccount(page, "e2e-mara-a11y");
     const key = () => ({ "Idempotency-Key": crypto.randomUUID() });
     const customer = (
@@ -40,9 +42,26 @@ test.describe("MARA office pages are accessible (full stack)", () => {
       )
     ).body.id as string;
 
+    await apiCall(
+      page,
+      "POST",
+      "/api/v1/recurring-work-orders",
+      {
+        name: "Heizungswartung",
+        customerId: customer,
+        title: "Wartung",
+        assigneeIds: [],
+        interval: "YEARLY",
+        nextDue: "2030-10-01",
+      },
+      key(),
+    );
+
     const pages = [
       "/work-orders",
       "/work-orders/calendar",
+      "/work-orders/recurring",
+      "/articles",
       "/work-orders/new",
       `/work-orders/${order}`,
       "/work-orders/invoicing",

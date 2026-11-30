@@ -29,6 +29,8 @@ internal class CreatorAccountData(
             // MARA Stage 8: where drafts came from, and payment reminders.
             "draftSources" to jdbc.jsonRows(json, "SELECT * FROM invoice_draft_source $ws ORDER BY created_at, source_id"),
             "reminders" to jdbc.jsonRows(json, "SELECT * FROM invoice_reminder $ws ORDER BY created_at, id"),
+            // MARA Release 1.1: which final invoice deducted which partial invoice.
+            "deductions" to jdbc.jsonRows(json, "SELECT * FROM invoice_deduction $ws ORDER BY created_at, partial_invoice_id"),
         )
     }
 }

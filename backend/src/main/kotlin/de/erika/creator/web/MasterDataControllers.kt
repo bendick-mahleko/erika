@@ -143,7 +143,59 @@ internal class ArticlesController(
     private val articles: ArticleRepository,
     private val idempotency: Idempotency,
     private val events: ApplicationEventPublisher,
+    private val datanorm: de.erika.creator.DatanormImport,
 ) : ArticlesApi {
+    /** MARA Release 1.1 (M-OF-06): a wholesaler's DATANORM file into the articles. */
+    @PreAuthorize("hasAnyRole('OWNER', 'MEMBER')")
+    override fun importDatanorm(
+        file: org.springframework.web.multipart.MultipartFile,
+        markupPercent: String?,
+        encoding: String?,
+    ): ResponseEntity<de.erika.contract.model.DatanormImportResult> {
+        val p = ErikaPrincipal.current()
+        val markup =
+            (markupPercent?.trim()?.ifEmpty { null } ?: "0").toBigDecimalOrNull()
+                ?: throw ErikaException("MARKUP_INVALID", HttpStatus.BAD_REQUEST, "The markup must be a number.")
+        val charset =
+            when (encoding) {
+                null, "" -> {
+                    null
+                }
+
+                "CP850" -> {
+                    java.nio.charset.Charset
+                        .forName("IBM850")
+                }
+
+                "ISO_8859_1" -> {
+                    Charsets.ISO_8859_1
+                }
+
+                "UTF_8" -> {
+                    Charsets.UTF_8
+                }
+
+                else -> {
+                    throw ErikaException("ENCODING_INVALID", HttpStatus.BAD_REQUEST, "Unknown encoding.")
+                }
+            }
+        val r = datanorm.import(p.workspaceId, p.userId, file.bytes, markup, charset)
+        return ResponseEntity.ok(
+            de.erika.contract.model.DatanormImportResult(
+                created = r.created,
+                updated = r.updated,
+                archived = r.archived,
+                pricesUpdated = r.pricesUpdated,
+                skipped = r.skipped,
+                problems =
+                    r.problems.map {
+                        de.erika.contract.model
+                            .DatanormImportResultProblemsInner(it.line, it.reason)
+                    },
+            ),
+        )
+    }
+
     override fun listArticles(
         q: String?,
         includeArchived: Boolean,

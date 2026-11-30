@@ -232,6 +232,9 @@ class SignatureScreen extends ConsumerStatefulWidget {
 
 class _SignatureScreenState extends ConsumerState<SignatureScreen> {
   final _strokes = <List<Offset>>[];
+
+  /// The technician's own signature (MARA Release 1.1, M-MO-12): optional.
+  final _technicianStrokes = <List<Offset>>[];
   final _name = TextEditingController();
   final _comment = TextEditingController();
   final _reason = TextEditingController();
@@ -265,6 +268,13 @@ class _SignatureScreenState extends ConsumerState<SignatureScreen> {
     final code = newVerificationCode();
     final key = newDownloadKey();
     final png = widget.unsigned ? null : await ref.read(signaturePngProvider)(_strokes, _padSize);
+    final technicianPng = _technicianStrokes.isEmpty
+        ? null
+        : await ref.read(signaturePngProvider)(_technicianStrokes, _padSize);
+    final technicianName = switch (ref.read(sessionProvider).value) {
+      Unlocked(:final user) => user.displayName,
+      _ => null,
+    };
     final email = _email.text.trim().isEmpty ? null : _email.text.trim();
     await ref
         .read(reportWriterProvider)
@@ -285,6 +295,13 @@ class _SignatureScreenState extends ConsumerState<SignatureScreen> {
           ],
           signaturePngBase64: png == null ? null : base64Encode(png),
           customerEmail: email,
+          technicianStrokes: [
+            for (final s in _technicianStrokes)
+              [
+                for (final p in s) [p.dx.round(), p.dy.round()],
+              ],
+          ],
+          technicianSignaturePngBase64: technicianPng == null ? null : base64Encode(technicianPng),
         );
     final url = '${AppConfig.apiBaseUrl}/verify/$code?k=$key';
     final firm = switch (ref.read(sessionProvider).value) {
@@ -304,6 +321,8 @@ class _SignatureScreenState extends ConsumerState<SignatureScreen> {
         comment: _comment.text.trim().isEmpty ? null : _comment.text.trim(),
         notSignedReason: widget.unsigned ? _reason.text.trim() : null,
         png: png,
+        technicianName: technicianPng == null ? null : technicianName,
+        technicianPng: technicianPng,
       ),
     );
     if (!mounted) return;
@@ -319,6 +338,42 @@ class _SignatureScreenState extends ConsumerState<SignatureScreen> {
       ),
     );
   }
+
+  /// A signature pad drawing into [strokes] (pad coordinates of [_padSize]).
+  Widget _pad(Key padKey, Key clearKey, List<List<Offset>> strokes, AppLocalizations t) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      AspectRatio(
+        aspectRatio: _padSize.aspectRatio,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = _padSize.width / constraints.maxWidth;
+            Offset point(Offset local) => local * scale;
+            return GestureDetector(
+              key: padKey,
+              onPanStart: (d) => setState(() => strokes.add([point(d.localPosition)])),
+              onPanUpdate: (d) => setState(() => strokes.last.add(point(d.localPosition))),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: Theme.of(context).colorScheme.outline),
+                  color: Colors.white,
+                ),
+                child: CustomPaint(painter: _PadPainter(strokes, 1 / scale), size: Size.infinite),
+              ),
+            );
+          },
+        ),
+      ),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(
+          key: clearKey,
+          onPressed: () => setState(strokes.clear),
+          child: Text(t.clearSignature),
+        ),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -342,38 +397,7 @@ class _SignatureScreenState extends ConsumerState<SignatureScreen> {
           if (!widget.unsigned) ...[
             Text(t.signatureHint),
             const SizedBox(height: 8),
-            AspectRatio(
-              aspectRatio: _padSize.aspectRatio,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final scale = _padSize.width / constraints.maxWidth;
-                  Offset point(Offset local) => local * scale;
-                  return GestureDetector(
-                    key: const Key('signature-pad'),
-                    onPanStart: (d) => setState(() => _strokes.add([point(d.localPosition)])),
-                    onPanUpdate: (d) => setState(() => _strokes.last.add(point(d.localPosition))),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Theme.of(context).colorScheme.outline),
-                        color: Colors.white,
-                      ),
-                      child: CustomPaint(
-                        painter: _PadPainter(_strokes, 1 / scale),
-                        size: Size.infinite,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                key: const Key('clear-signature'),
-                onPressed: () => setState(_strokes.clear),
-                child: Text(t.clearSignature),
-              ),
-            ),
+            _pad(const Key('signature-pad'), const Key('clear-signature'), _strokes, t),
             TextField(
               key: const Key('signer-name'),
               controller: _name,
@@ -393,6 +417,15 @@ class _SignatureScreenState extends ConsumerState<SignatureScreen> {
               maxLines: 4,
               decoration: InputDecoration(labelText: t.notSignedReason),
             ),
+          const SizedBox(height: 16),
+          Text(t.technicianSignatureHint),
+          const SizedBox(height: 8),
+          _pad(
+            const Key('technician-signature-pad'),
+            const Key('clear-technician-signature'),
+            _technicianStrokes,
+            t,
+          ),
           TextField(
             key: const Key('customer-email'),
             controller: _email,

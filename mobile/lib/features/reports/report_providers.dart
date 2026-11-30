@@ -367,6 +367,8 @@ class ReportWriter {
     List<List<List<int>>>? strokes,
     String? signaturePngBase64,
     String? customerEmail,
+    List<List<List<int>>>? technicianStrokes,
+    String? technicianSignaturePngBase64,
   }) async {
     final store = await _store();
     if (store == null) return;
@@ -389,6 +391,9 @@ class ReportWriter {
         'verificationCode': verificationCode,
         'downloadKey': downloadKey,
         'customerEmail': customerEmail,
+        // MARA Release 1.1 (M-MO-12): the technician's own signature; the server adds the name.
+        if (technicianSignaturePngBase64 != null) 'technicianStrokes': technicianStrokes,
+        'technicianSignaturePng': ?technicianSignaturePngBase64,
       },
     );
     _changed();

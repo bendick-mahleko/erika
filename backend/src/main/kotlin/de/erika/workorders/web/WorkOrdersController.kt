@@ -3,6 +3,8 @@ package de.erika.workorders.web
 import de.erika.contract.api.WorkordersApi
 import de.erika.contract.model.ChecklistTemplateInput
 import de.erika.contract.model.ChecklistTemplateList
+import de.erika.contract.model.RecurringWorkOrderInput
+import de.erika.contract.model.RecurringWorkOrderList
 import de.erika.contract.model.Role
 import de.erika.contract.model.SiteInput
 import de.erika.contract.model.SiteList
@@ -46,6 +48,8 @@ import java.util.UUID
 import de.erika.contract.model.ChecklistItem as ApiChecklistItem
 import de.erika.contract.model.ChecklistItemKind as ApiChecklistItemKind
 import de.erika.contract.model.ChecklistTemplate as ApiChecklistTemplate
+import de.erika.contract.model.RecurringWorkOrder as ApiRecurringWorkOrder
+import de.erika.contract.model.ServiceInterval as ApiServiceInterval
 import de.erika.contract.model.Site as ApiSite
 import de.erika.contract.model.StaffLevel as ApiStaffLevel
 import de.erika.contract.model.WorkOrder as ApiWorkOrder
@@ -66,7 +70,132 @@ internal class WorkOrdersController(
     private val orders: WorkOrderRepository,
     private val customers: CustomerDirectory,
     private val idempotency: Idempotency,
+    private val recurring: de.erika.workorders.RecurringWorkOrders,
+    private val feeds: de.erika.workorders.CalendarFeeds,
 ) : WorkordersApi {
+    // ---- calendar feed (MARA Release 1.1)
+
+    override fun getCalendarFeed(): ResponseEntity<de.erika.contract.model.CalendarFeed> {
+        val state = feeds.state(ErikaPrincipal.current().userId)
+        return ResponseEntity.ok(
+            de.erika.contract.model
+                .CalendarFeed(active = state != null, createdAt = state?.createdAt, lastUsedAt = state?.lastUsedAt),
+        )
+    }
+
+    @PreAuthorize("hasAnyRole('OWNER', 'MEMBER')")
+    override fun renewCalendarFeed(): ResponseEntity<de.erika.contract.model.CalendarFeedUrl> {
+        val p = ErikaPrincipal.current()
+        return ResponseEntity.ok(
+            de.erika.contract.model
+                .CalendarFeedUrl(java.net.URI.create(feeds.renew(p.workspaceId, p.userId))),
+        )
+    }
+
+    @PreAuthorize("hasAnyRole('OWNER', 'MEMBER')")
+    override fun deleteCalendarFeed(): ResponseEntity<Unit> {
+        val p = ErikaPrincipal.current()
+        feeds.delete(p.workspaceId, p.userId)
+        return ResponseEntity.noContent().build()
+    }
+
+    override fun getCalendarFeedIcs(feedToken: String): ResponseEntity<org.springframework.core.io.Resource> {
+        val ics = feeds.ics(feedToken) ?: throw WorkOrderErrors.notFound("CALENDAR_FEED")
+        return ResponseEntity
+            .ok()
+            .contentType(
+                org.springframework.http.MediaType
+                    .parseMediaType("text/calendar; charset=utf-8"),
+            ).header("X-Content-Type-Options", "nosniff")
+            .header("Cache-Control", "private, max-age=300")
+            .body(
+                org.springframework.core.io
+                    .ByteArrayResource(ics.toByteArray(Charsets.UTF_8)),
+            )
+    }
+
+    // ---- recurring service jobs (MARA Release 1.1, M-OF-07)
+
+    override fun listRecurringWorkOrders(): ResponseEntity<RecurringWorkOrderList> =
+        ResponseEntity.ok(RecurringWorkOrderList(recurring.list().map { it.toApi() }))
+
+    override fun getRecurringWorkOrder(recurringWorkOrderId: UUID): ResponseEntity<ApiRecurringWorkOrder> {
+        val r = recurring.find(recurringWorkOrderId)
+        return ResponseEntity.ok().eTag(Etags.of(r.version)).body(r.toApi())
+    }
+
+    @PreAuthorize("hasAnyRole('OWNER', 'MEMBER')")
+    override fun createRecurringWorkOrder(
+        idempotencyKey: String,
+        recurringWorkOrderInput: RecurringWorkOrderInput,
+    ): ResponseEntity<ApiRecurringWorkOrder> {
+        val p = ErikaPrincipal.current()
+        val result =
+            idempotency.once(p.workspaceId, idempotencyKey, "createRecurringWorkOrder") {
+                recurring.create(p.workspaceId, p.userId, recurringWorkOrderInput.toModel(UUID.randomUUID()))
+            }
+        val r = recurring.find(result.resourceId)
+        return ResponseEntity.status(HttpStatus.CREATED).eTag(Etags.of(r.version)).body(r.toApi())
+    }
+
+    @PreAuthorize("hasAnyRole('OWNER', 'MEMBER')")
+    override fun updateRecurringWorkOrder(
+        recurringWorkOrderId: UUID,
+        recurringWorkOrderInput: RecurringWorkOrderInput,
+        ifMatch: String?,
+    ): ResponseEntity<ApiRecurringWorkOrder> {
+        val p = ErikaPrincipal.current()
+        recurring.find(recurringWorkOrderId)
+        val saved =
+            recurring.update(p.workspaceId, p.userId, recurringWorkOrderInput.toModel(recurringWorkOrderId), Etags.required(ifMatch))
+        return ResponseEntity.ok().eTag(Etags.of(saved.version)).body(saved.toApi())
+    }
+
+    @PreAuthorize("hasAnyRole('OWNER', 'MEMBER')")
+    override fun deleteRecurringWorkOrder(recurringWorkOrderId: UUID): ResponseEntity<Unit> {
+        val p = ErikaPrincipal.current()
+        recurring.delete(p.workspaceId, p.userId, recurringWorkOrderId)
+        return ResponseEntity.noContent().build()
+    }
+
+    private fun RecurringWorkOrderInput.toModel(id: UUID) =
+        de.erika.workorders.RecurringWorkOrder(
+            id = id,
+            name = name.trim(),
+            customerId = customerId,
+            siteId = siteId,
+            title = title.trim(),
+            description = description?.trim()?.ifEmpty { null },
+            checklistTemplateId = checklistTemplateId,
+            assigneeIds = assigneeIds.distinct(),
+            interval =
+                de.erika.workorders.ServiceInterval
+                    .valueOf(interval.value),
+            nextDue = nextDue,
+            leadDays = leadDays ?: 14,
+            active = active ?: true,
+        )
+
+    private fun de.erika.workorders.RecurringWorkOrder.toApi() =
+        ApiRecurringWorkOrder(
+            id = id,
+            version = version,
+            name = name,
+            customerId = customerId,
+            title = title,
+            assigneeIds = assigneeIds,
+            interval = ApiServiceInterval.forValue(interval.name),
+            nextDue = nextDue,
+            leadDays = leadDays,
+            active = active,
+            nextCreation = nextCreation,
+            siteId = siteId,
+            description = description,
+            checklistTemplateId = checklistTemplateId,
+            lastDue = lastDue,
+            lastWorkOrderId = lastWorkOrderId,
+        )
+
     // ---- sites
 
     override fun listSites(

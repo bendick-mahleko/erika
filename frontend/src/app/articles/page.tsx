@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { fetchArticles, fetchSession } from "@/lib/api/client";
 import { ArticlesManager } from "./ArticlesManager";
+import { DatanormImport } from "./DatanormImport";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Articles");
@@ -29,6 +30,7 @@ export default async function ArticlesPage() {
         <p className="mt-2 text-slate-700">{t("intro")}</p>
       </div>
       <ArticlesManager initial={await fetchArticles(true)} canEdit={session.role !== "ADVISOR"} />
+      {session.role !== "ADVISOR" && <DatanormImport />}
     </div>
   );
 }

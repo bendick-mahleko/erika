@@ -293,6 +293,17 @@ internal object ReportPdf {
             } else {
                 line("Nicht unterschrieben am ${local(s.signedAt.toInstant().toString())}. Grund: ${s.notSignedReason}")
             }
+            // MARA Release 1.1 (M-MO-12): the technician's own signature, if given.
+            s.technicianSignaturePng?.let { png ->
+                gap()
+                line("Monteur", bold)
+                val image: PDImageXObject = LosslessFactory.createFromImage(doc, ImageIO.read(ByteArrayInputStream(png)))
+                val scale = minOf(220f / image.width, 90f / image.height)
+                ensure(image.height * scale + 30f)
+                out.drawImage(image, MARGIN, y - image.height * scale, image.width * scale, image.height * scale)
+                y -= image.height * scale + 4f
+                line("${s.technicianName}, ${local(s.signedAt.toInstant().toString())}")
+            }
             gap()
             line("Der Inhalt dieses Berichts ist durch den SHA-256-Wert unten gesichert.", size = 8f)
         }

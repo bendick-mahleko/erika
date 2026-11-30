@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { fetchSession, fetchStaff } from "@/lib/api/client";
+import { fetchCalendarFeed, fetchSession, fetchStaff } from "@/lib/api/client";
+import { CalendarFeedSection } from "./CalendarFeedSection";
 import { WorkOrdersNav } from "../WorkOrdersNav";
 import { DayCalendar } from "./DayCalendar";
 
@@ -35,6 +36,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         staff={staff}
         canEdit={canEdit}
       />
+      {canEdit && <CalendarFeedSection initial={await fetchCalendarFeed()} />}
     </div>
   );
 }

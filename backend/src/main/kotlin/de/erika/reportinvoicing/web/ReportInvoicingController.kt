@@ -128,6 +128,7 @@ internal class ReportInvoicingController(
                     r.lines.map { it.toModel() },
                     r.propertyRelated ?: false,
                     r.format?.let { OutputFormat.valueOf(it.value) },
+                    r.partial == true,
                 )
             }
         return ResponseEntity.status(HttpStatus.CREATED).body(ReportInvoiceCreated(result.resourceId))

@@ -247,6 +247,7 @@ abstract class SignedReportTest : ApiIntegrationTest() {
         hash: String = ReportCanonical.hash(phoneRaw(f, report)),
         code: String = code(),
         kind: String = "SIGNED",
+        extra: Map<String, Any?> = emptyMap(),
     ): JsonNode {
         f.device.create(
             "report_signature",
@@ -264,7 +265,7 @@ abstract class SignedReportTest : ApiIntegrationTest() {
                 "verificationCode" to code,
                 "downloadKey" to downloadKey,
                 "customerEmail" to "sommer@example.test",
-            ),
+            ) + extra,
         )
         return f.device.pushResults().single()
     }

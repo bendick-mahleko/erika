@@ -92,11 +92,19 @@ internal object ZugferdPdf {
         }
 
     fun titleOf(invoice: Invoice): String =
-        when (invoice.typeCode) {
-            Invoice.TYPE_CREDIT_NOTE -> "Gutschrift"
-            Invoice.TYPE_CORRECTED_INVOICE -> "Rechnungskorrektur"
+        when {
+            invoice.typeCode == Invoice.TYPE_CREDIT_NOTE -> "Gutschrift"
+            invoice.typeCode == Invoice.TYPE_CORRECTED_INVOICE -> "Rechnungskorrektur"
+            invoice.typeCode == Invoice.TYPE_PARTIAL_INVOICE -> "Abschlagsrechnung"
+            isFinalInvoice(invoice) -> "Schlussrechnung"
             else -> "Rechnung"
         }
+
+    /** A commercial invoice that deducts earlier partial invoices (BG-3 and BT-113): a Schlussrechnung. */
+    fun isFinalInvoice(invoice: Invoice): Boolean =
+        invoice.typeCode == Invoice.TYPE_COMMERCIAL_INVOICE &&
+            invoice.precedingInvoices.isNotEmpty() &&
+            (invoice.totals.paidAmount ?: java.math.BigDecimal.ZERO).signum() > 0
 
     /** The logo as an image XObject: JPEG passed through, PNG re-encoded losslessly (with its alpha channel). */
     private fun image(
@@ -444,7 +452,20 @@ private class Layout(
                     add(label to Text.money(v.taxAmount, cur))
                 }
                 add("Gesamtbetrag" to Text.money(t.totalWithVat, cur))
-                t.paidAmount?.let { add("Bereits gezahlt" to Text.money(it, cur)) }
+                t.paidAmount?.let {
+                    add(
+                        (
+                            if (ZugferdPdf.isFinalInvoice(
+                                    invoice,
+                                )
+                            ) {
+                                "Abzüglich Abschlagsrechnungen"
+                            } else {
+                                "Bereits gezahlt"
+                            }
+                        ) to Text.money(it, cur),
+                    )
+                }
                 t.roundingAmount?.let { add("Rundung" to Text.money(it, cur)) }
                 if (t.amountDue != null && t.amountDue.compareTo(t.totalWithVat) != 0) add("Zahlbetrag" to Text.money(t.amountDue, cur))
             }

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/config.dart';
 import '../../app/theme.dart';
+import '../../data/api/calendar_api.dart';
 import '../../data/media/media_providers.dart';
 import '../../data/session/session.dart';
 import '../../data/sync/sync_providers.dart';
@@ -60,6 +61,8 @@ class WorkOrderListScreen extends ConsumerWidget {
                 Navigator.of(
                   context,
                 ).push(MaterialPageRoute<void>(builder: (_) => const StatusScreen()));
+              } else if (value == 'calendar') {
+                _subscribeCalendar(context, ref);
               } else if (value == 'employees') {
                 // M-BR-09: the information sheet for employees, in the web app.
                 ref.read(externalLauncherProvider)(
@@ -85,6 +88,7 @@ class WorkOrderListScreen extends ConsumerWidget {
                 checked: ref.read(highContrastProvider),
                 child: Text(t.highContrast),
               ),
+              PopupMenuItem(value: 'calendar', child: Text(t.calendarSubscribe)),
               PopupMenuItem(value: 'employees', child: Text(t.employeeInfo)),
               PopupMenuItem(value: 'lock', child: Text(t.lockNow)),
             ],
@@ -207,6 +211,25 @@ class _WorkOrderTile extends StatelessWidget {
         context,
       ).push(MaterialPageRoute<void>(builder: (_) => WorkOrderDetailScreen(workOrderId: order.id))),
     );
+  }
+}
+
+/// Provider for the feed transport, overridden in tests.
+final calendarFeedProvider = Provider<CalendarFeedTransport>(
+  (ref) => CalendarFeedApi(ref.watch(httpClientProvider), AppConfig.apiBaseUrl),
+);
+
+/// MARA Release 1.1: the technician's work orders as a calendar subscription on the phone.
+Future<void> _subscribeCalendar(BuildContext context, WidgetRef ref) async {
+  final t = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final url = await ref
+        .read(sessionProvider.notifier)
+        .authorized((token) => ref.read(calendarFeedProvider).renew(token));
+    await ref.read(externalLauncherProvider)(Uri.parse(webcalUrl(url)));
+  } on Object {
+    messenger.showSnackBar(SnackBar(content: Text(t.calendarSubscribeFailed)));
   }
 }
 

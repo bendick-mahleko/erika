@@ -221,7 +221,17 @@ internal class RecurringInvoices(
             throw ErikaException("RECURRING_NOT_POSSIBLE", HttpStatus.CONFLICT, "Only invoices can recur, not credit notes or corrections.")
         }
         val id = UUID.randomUUID()
-        val content = source.content.copy(issueDate = null, deliveryDate = null, dueDate = null, periodStart = null, periodEnd = null)
+        val content =
+            source.content.copy(
+                issueDate = null,
+                deliveryDate = null,
+                dueDate = null,
+                periodStart = null,
+                periodEnd = null,
+                // A final invoice deducts specific partial invoices once: copies are plain invoices.
+                invoiceType = if (source.content.invoiceType == InvoiceType.FINAL) InvoiceType.INVOICE else source.content.invoiceType,
+                deductedInvoiceIds = emptyList(),
+            )
         repository.insert(
             RecurringRow(id, workspaceId, name.trim(), sourceInvoiceId, content, interval, nextRun, true, null, null, actorId, 0),
         )

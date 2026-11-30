@@ -142,9 +142,10 @@ internal class ReportsRepository(
                 """
                 INSERT INTO report_signature (id, workspace_id, report_id, kind, content_hash, signer_name, signed_at, comment,
                                               not_signed_reason, strokes, signature_png, verification_code, download_key_hash,
-                                              customer_email, created_by, device_id)
+                                              customer_email, created_by, device_id, technician_name, technician_signature_png,
+                                              technician_strokes)
                 VALUES (:id, :ws, :report, :kind, :hash, :signer, :signedAt, :comment, :reason, CAST(:strokes AS jsonb), :png,
-                        :code, :keyHash, :email, :createdBy, :device)
+                        :code, :keyHash, :email, :createdBy, :device, :techName, :techPng, CAST(:techStrokes AS jsonb))
                 """.trimIndent(),
             ).param("id", s.id)
             .param("ws", workspaceId)
@@ -162,6 +163,9 @@ internal class ReportsRepository(
             .param("email", s.customerEmail)
             .param("createdBy", s.createdBy)
             .param("device", s.deviceId)
+            .param("techName", s.technicianName)
+            .param("techPng", s.technicianSignaturePng)
+            .param("techStrokes", s.technicianStrokes)
             .update()
     }
 
@@ -238,6 +242,9 @@ internal class ReportsRepository(
         notSignedReason = rs.getString("not_signed_reason"),
         strokes = rs.getString("strokes"),
         signaturePng = rs.getBytes("signature_png"),
+        technicianName = rs.getString("technician_name"),
+        technicianSignaturePng = rs.getBytes("technician_signature_png"),
+        technicianStrokes = rs.getString("technician_strokes"),
         verificationCode = rs.getString("verification_code"),
         downloadKeyHash = rs.getBytes("download_key_hash"),
         customerEmail = rs.getString("customer_email"),

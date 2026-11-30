@@ -53,6 +53,7 @@ class Creator internal constructor(
     private val jobs: JobQueue,
     private val events: ApplicationEventPublisher,
     private val reminders: ReminderRepository,
+    private val deductions: DeductionRepository,
     private val clock: Clock = Clock.system(BERLIN),
 ) {
     // --- settings ---------------------------------------------------------------------
@@ -169,13 +170,28 @@ class Creator internal constructor(
             } else {
                 InvoiceWriter.prepare(
                     InvoiceAssembler.build(
-                        draft.kind,
+                        draft.issueKind,
                         draft.content,
                         settings,
                         seller,
                         issued?.number,
                         issued?.issueDate ?: draft.content.issueDate ?: today(),
                         original?.let { OriginalReference(it.number, it.issueDate) },
+                        // M-IV-08: the preview shows what a final invoice deducts (checked again when issuing).
+                        deductions =
+                            if (draft.issueKind == InvoiceKind.FINAL) {
+                                draft.content.deductedInvoiceIds
+                                    .mapNotNull {
+                                        issuedRepo.find(
+                                            it,
+                                        )
+                                    }.filter { it.kind == InvoiceKind.PARTIAL }
+                                    .map {
+                                        InvoiceAssembler.Deduction(it.number, it.issueDate, it.net, it.tax, it.gross)
+                                    }
+                            } else {
+                                emptyList()
+                            },
                     ),
                     draft.content.format ?: settings.defaultFormat,
                 )
@@ -346,6 +362,9 @@ class Creator internal constructor(
         return deliveryId
     }
 
+    /** Issued partial invoices of [customerId] no final invoice deducted yet (M-IV-08). */
+    internal fun openPartials(customerId: UUID): List<IssuedRow> = deductions.open(customerId).mapNotNull { issuedRepo.find(it) }
+
     /** The highest reminder level sent for an invoice (0: none). */
     internal fun reminderLevel(invoiceId: UUID): Int = reminders.ofInvoices(listOf(invoiceId))[invoiceId]?.maxOfOrNull { it.level } ?: 0
 
@@ -405,6 +424,8 @@ class Creator internal constructor(
             InvoiceKind.CREDIT_NOTE, InvoiceKind.CANCELLATION -> "Gutschrift ${issued.number}"
             InvoiceKind.CORRECTION -> "Rechnungskorrektur ${issued.number}"
             InvoiceKind.INVOICE -> "Rechnung ${issued.number}"
+            InvoiceKind.PARTIAL -> "Abschlagsrechnung ${issued.number}"
+            InvoiceKind.FINAL -> "Schlussrechnung ${issued.number}"
         }
 
     private fun messageIdDomain() = "erika.invoice"

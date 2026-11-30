@@ -202,6 +202,9 @@ void main() {
     expect(find.byKey(const Key('signature-error')), findsOneWidget, reason: 'no signature yet');
     await tester.drag(find.byKey(const Key('signature-pad')), const Offset(200, 30));
     await tester.enterText(find.byKey(const Key('signer-name')), 'Maria Sommer');
+    // The technician signs as well (MARA Release 1.1, M-MO-12).
+    await tester.ensureVisible(find.byKey(const Key('technician-signature-pad')));
+    await tester.drag(find.byKey(const Key('technician-signature-pad')), const Offset(150, 20));
     expect(
       find.text('sommer@example.test'),
       findsOneWidget,
@@ -242,6 +245,8 @@ void main() {
     expect(signature['signerName'], 'Maria Sommer');
     expect(signature['verificationCode'], code);
     expect(signature['customerEmail'], 'sommer@example.test');
+    expect(signature['technicianSignaturePng'], isNotNull, reason: 'both signatures (M-MO-12)');
+    expect(signature['technicianStrokes'], isNotEmpty);
     expect(
       signature['contentHash'],
       ReportCanonical.hash(serverSnapshot(device.syncServer, reportId)),

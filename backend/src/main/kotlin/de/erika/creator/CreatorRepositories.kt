@@ -25,7 +25,10 @@ internal data class DraftRow(
     val updatedAt: OffsetDateTime,
     /** Recipients to email right after issuing (system invoices, ADR 0033); empty for drafts made in the UI. */
     val sendTo: List<String> = emptyList(),
-)
+) {
+    /** The kind the issued invoice gets: an invoice draft can be a partial or final invoice (M-IV-08). */
+    val issueKind: InvoiceKind get() = if (kind == InvoiceKind.INVOICE) content.invoiceType.kind else kind
+}
 
 /** An issued invoice (`invoice`): never changes after issue. */
 internal data class IssuedRow(
@@ -452,4 +455,53 @@ internal class DeliveryRepository(
         createdAt = rs.getObject("created_at", OffsetDateTime::class.java),
         sentAt = rs.getObject("sent_at", OffsetDateTime::class.java),
     )
+}
+
+/** Which final invoice deducted which partial invoice (MARA Release 1.1, M-IV-08). */
+@Repository
+internal class DeductionRepository(
+    private val jdbc: JdbcClient,
+) {
+    fun insert(
+        workspaceId: UUID,
+        partialInvoiceId: UUID,
+        finalInvoiceId: UUID,
+    ) {
+        jdbc
+            .sql("INSERT INTO invoice_deduction (workspace_id, partial_invoice_id, final_invoice_id) VALUES (:ws, :partial, :final)")
+            .param("ws", workspaceId)
+            .param("partial", partialInvoiceId)
+            .param("final", finalInvoiceId)
+            .update()
+    }
+
+    /** Those of [partialIds] already deducted by a final invoice. */
+    fun deducted(partialIds: Collection<UUID>): Set<UUID> =
+        if (partialIds.isEmpty()) {
+            emptySet()
+        } else {
+            jdbc
+                .sql(
+                    "SELECT partial_invoice_id FROM invoice_deduction WHERE partial_invoice_id IN (:ids) AND workspace_id = current_workspace_id()",
+                ).param("ids", partialIds)
+                .query(UUID::class.java)
+                .list()
+                .filterNotNull()
+                .toSet()
+        }
+
+    /** Issued partial invoices of [customerId] that no final invoice deducted yet, oldest first. */
+    fun open(customerId: UUID): List<UUID> =
+        jdbc
+            .sql(
+                """
+                SELECT i.id FROM invoice i
+                 WHERE i.workspace_id = current_workspace_id() AND i.kind = 'PARTIAL' AND i.customer_id = :customer
+                   AND NOT EXISTS (SELECT 1 FROM invoice_deduction d WHERE d.workspace_id = i.workspace_id AND d.partial_invoice_id = i.id)
+                 ORDER BY i.issue_date, i.number
+                """.trimIndent(),
+            ).param("customer", customerId)
+            .query(UUID::class.java)
+            .list()
+            .filterNotNull()
 }

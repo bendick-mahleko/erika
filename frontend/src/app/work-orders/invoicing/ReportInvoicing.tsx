@@ -52,6 +52,8 @@ export function ReportInvoicing({ reports }: { reports: BillableReport[] }) {
   const [preview, setPreview] = useState<ReportInvoicePreview | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
   const [propertyRelated, setPropertyRelated] = useState(true);
+  // MARA Release 1.1 (M-IV-08): an Abschlagsrechnung for these reports.
+  const [partial, setPartial] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
@@ -114,6 +116,7 @@ export function ReportInvoicing({ reports }: { reports: BillableReport[] }) {
         body: {
           reportIds: [...selected],
           propertyRelated: preview?.privateCustomer ? propertyRelated : false,
+          partial,
           lines: lines.map((l) => ({
             name: l.name.trim(),
             description: l.description?.trim() || undefined,
@@ -350,6 +353,15 @@ export function ReportInvoicing({ reports }: { reports: BillableReport[] }) {
               </label>
             </div>
           )}
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={partial}
+              onChange={(e) => setPartial(e.target.checked)}
+              data-testid="ri-partial"
+            />
+            {t("partial")}
+          </label>
           <div className="space-y-2">
             <button
               type="button"

@@ -122,6 +122,7 @@ internal class ReportSignatureSyncEntity(
     private val jobs: ObjectProvider<JobQueue>,
     private val events: ApplicationEventPublisher,
     private val json: JsonMapper,
+    private val people: de.erika.identity.WorkspaceContacts,
     meters: MeterRegistry,
 ) : SyncEntity {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -143,6 +144,9 @@ internal class ReportSignatureSyncEntity(
             "verificationCode",
             "downloadKey",
             "customerEmail",
+            // MARA Release 1.1 (M-MO-12): the technician's own signature, optional.
+            "technicianStrokes",
+            "technicianSignaturePng",
         ).associateWith { FieldPolicy.SERVER_WINS }
 
     override fun allIds(): List<UUID> = repo.allIds("report_signature")
@@ -161,6 +165,8 @@ internal class ReportSignatureSyncEntity(
                     "signaturePng" to s.signaturePng?.let { Base64.getEncoder().encodeToString(it) },
                     "verificationCode" to s.verificationCode,
                     "customerEmail" to s.customerEmail,
+                    "technicianName" to s.technicianName,
+                    "technicianSignaturePng" to s.technicianSignaturePng?.let { Base64.getEncoder().encodeToString(it) },
                     "createdBy" to s.createdBy.toString(),
                     "pdfArchived" to (s.pdfSha256 != null),
                 )
@@ -204,6 +210,7 @@ internal class ReportSignatureSyncEntity(
         if (repo.codeTaken(code)) throw SyncRejection("CODE_TAKEN")
         val key = text(values, "downloadKey", 100)?.takeIf { KEY.matches(it) } ?: throw invalid("downloadKey")
         val png = text(values, "signaturePng", MAX_PNG_BASE64)?.let { decodePng(it) }
+        val technicianPng = text(values, "technicianSignaturePng", MAX_PNG_BASE64)?.let { decodePng(it) }
         val signature =
             ReportSignature(
                 id = id,
@@ -223,6 +230,10 @@ internal class ReportSignatureSyncEntity(
                 customerEmail = text(values, "customerEmail", 320)?.takeIf { EMAIL.matches(it) },
                 createdBy = viewer.userId,
                 deviceId = viewer.deviceId,
+                // The technician signs as the signed-in person; the name comes from the server.
+                technicianName = technicianPng?.let { people.displayNames(listOf(viewer.userId))[viewer.userId] ?: "?" },
+                technicianSignaturePng = technicianPng,
+                technicianStrokes = technicianPng?.let { strokes(values["technicianStrokes"]) },
             )
         if (kind == "SIGNED" && (signature.signerName == null || png == null)) throw SyncRejection("SIGNATURE_INCOMPLETE")
         if (kind == "NOT_SIGNED" && signature.notSignedReason == null) throw SyncRejection("REASON_REQUIRED")

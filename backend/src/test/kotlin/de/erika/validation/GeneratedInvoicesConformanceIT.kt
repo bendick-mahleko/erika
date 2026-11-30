@@ -68,7 +68,7 @@ class GeneratedInvoicesConformanceIT : WorkerIntegrationTest() {
                     }
                 }
             }
-        } + logoVariants() + attachmentVariants()
+        } + logoVariants() + attachmentVariants() + partialAndFinalVariants()
 
     /** CR-08: a logo (PNG with transparency, JPEG) and an accent colour keep the PDF/A-3 valid. */
     private fun logoVariants(): List<DynamicTest> =
@@ -114,6 +114,47 @@ class GeneratedInvoicesConformanceIT : WorkerIntegrationTest() {
                 }
             }
         }
+    }
+
+    /** MARA Release 1.1 (M-IV-08): an Abschlagsrechnung (326) and a Schlussrechnung deducting two, every format. */
+    private fun partialAndFinalVariants(): List<DynamicTest> =
+        OutputFormat.entries.flatMap { format ->
+            listOf(
+                dynamicTest("$format / Abschlagsrechnung (326)") {
+                    check(
+                        InvoiceWriter.write(
+                            CreatedInvoices.invoice(VatCase.STANDARD_19).copy(typeCode = Invoice.TYPE_PARTIAL_INVOICE),
+                            format,
+                        ),
+                    )
+                },
+                dynamicTest("$format / Schlussrechnung with deducted partial invoices") {
+                    val final =
+                        CreatedInvoices.invoice(VatCase.STANDARD_19).copy(
+                            precedingInvoices =
+                                listOf(
+                                    de.erika.invoicecore.model.PrecedingInvoiceReference(
+                                        "AR-2027-0001",
+                                        java.time.LocalDate.of(2027, 3, 1),
+                                    ),
+                                    de.erika.invoicecore.model.PrecedingInvoiceReference(
+                                        "AR-2027-0002",
+                                        java.time.LocalDate.of(2027, 4, 1),
+                                    ),
+                                ),
+                            totals =
+                                de.erika.invoicecore.model
+                                    .DocumentTotals(paidAmount = java.math.BigDecimal("300.00")),
+                        )
+                    check(InvoiceWriter.write(final, format))
+                },
+            )
+        }
+
+    private fun check(bytes: ByteArray) {
+        val report = validator.validate(bytes)
+        assertTrue(report.errors.isEmpty(), report.errors.joinToString("\n") { "${it.ruleId}: ${it.originalText ?: it.text}" })
+        assertEquals(true, report.kositAccepted, report.messages.toString())
     }
 
     private fun image(

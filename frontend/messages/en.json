@@ -259,7 +259,11 @@
     "MARA_TRIAL_USED": "The MARA trial was used already. Book the add-on to continue.",
     "MARA_ALREADY_BOOKED": "MARA is already booked.",
     "MARA_NOT_OFFERED": "The MARA add-on isn't offered here.",
-    "WORKS_COUNCIL_NOTICE_REQUIRED": "Please confirm the notice on the works council and on informing employees first."
+    "WORKS_COUNCIL_NOTICE_REQUIRED": "Please confirm the notice on the works council and on informing employees first.",
+    "MARKUP_INVALID": "The markup must be a number between 0 and 1000 %.",
+    "DATANORM_EMPTY": "The file has no DATANORM article or price records.",
+    "ENCODING_INVALID": "Unknown character encoding.",
+    "RECURRING_WORK_ORDER_NOT_FOUND": "This recurring job doesn't exist (any more)."
   },
   "Inbox": {
     "title": "Inbox",
@@ -502,7 +506,9 @@
       "INVOICE": "Invoice",
       "CREDIT_NOTE": "Credit note",
       "CANCELLATION": "Cancellation",
-      "CORRECTION": "Corrected invoice"
+      "CORRECTION": "Corrected invoice",
+      "PARTIAL": "Partial invoice",
+      "FINAL": "Final invoice"
     },
     "format": {
       "XRECHNUNG_CII": "XRechnung (CII)",
@@ -659,7 +665,17 @@
       "unitCode": "Unit",
       "netPrice": "Unit price",
       "vatRate": "VAT rate"
-    }
+    },
+    "invoiceType": "Invoice type",
+    "invoiceTypeHint": {
+      "INVOICE": "An invoice for the whole service.",
+      "PARTIAL": "A partial invoice for part of the service (type 326). It is deducted later in the final invoice.",
+      "FINAL": "The final invoice for the whole service; the selected partial invoices are deducted with amount and VAT (§ 14 (5) UStG)."
+    },
+    "deductions": "Partial invoices to deduct",
+    "deductionsNeedCustomer": "Choose the customer first.",
+    "deductionsNone": "This customer has no open partial invoices.",
+    "deductionLabel": "No. {number} of {date}, gross {gross}"
   },
   "Issued": {
     "number": "Number",
@@ -1181,7 +1197,8 @@
       "state": "Report status",
       "value": "Answer"
     },
-    "invoicing": "Invoice"
+    "invoicing": "Invoice",
+    "recurring": "Recurring"
   },
   "Reports": {
     "locale": "en",
@@ -1246,7 +1263,8 @@
     "versions": "Versions:",
     "invoiced": "Invoiced with invoice {number}",
     "invoicing": "Invoice being created",
-    "invoiceOverdue": "overdue"
+    "invoiceOverdue": "overdue",
+    "technicianSigned": "Also signed by the technician: {name}"
   },
   "Verify": {
     "title": "Check a job report",
@@ -1374,7 +1392,8 @@
     "timesFrom": "From",
     "timesTo": "To",
     "timesDownload": "Download CSV",
-    "settingsLink": "Set billing unit and travel"
+    "settingsLink": "Set billing unit and travel",
+    "partial": "Issue as a partial invoice (make the final invoice later in the invoice creator)"
   },
   "ReportInvoicingSettings": {
     "title": "Report invoicing",
@@ -1455,5 +1474,65 @@
       "READ_ONLY": "MARA is read-only: the trial has ended or MARA was cancelled."
     },
     "bannerLink": "Go to billing"
+  },
+  "Datanorm": {
+    "title": "Import articles from DATANORM",
+    "intro": "Upload your wholesaler's DATANORM file (DATANORM 4 or 5, up to 20 MB). Articles are matched by article number: new ones are created, existing ones get name, unit and prices, deleted ones are archived. The file's price becomes the purchase price; the selling price is the purchase price plus the markup.",
+    "file": "DATANORM file",
+    "markup": "Markup (%)",
+    "encoding": "Character encoding",
+    "encodings": {
+      "CP850": "DOS (CP850, usual)",
+      "ISO_8859_1": "Windows/ISO-8859-1",
+      "UTF_8": "UTF-8"
+    },
+    "import": "Import",
+    "result": "{created} new, {updated} updated, {pricesUpdated} prices changed, {archived} archived, {skipped} skipped.",
+    "problem": "Line {line} couldn't be read."
+  },
+  "CalendarFeed": {
+    "title": "Work orders in your own calendar",
+    "intro": "A calendar subscription (iCal) with your planned work orders for Outlook, Google or Apple. Read-only; anyone with the address can read it.",
+    "create": "Create calendar address",
+    "renew": "Create a new address",
+    "renewConfirm": "Create a new address? The current one stops working.",
+    "delete": "Switch off",
+    "url": "Calendar address",
+    "urlHint": "Add this address to your calendar as a subscription. It is shown only now.",
+    "lastUsed": "Last fetched: {date}"
+  },
+  "RecurringWorkOrders": {
+    "title": "Recurring jobs",
+    "intro": "For example the annual boiler maintenance: ERIKA creates the work order in time before it is due, without a time; you then plan it in the calendar.",
+    "new": "Set up a recurring job",
+    "name": "Name",
+    "customer": "Customer",
+    "choose": "Please choose",
+    "workTitle": "Work order title",
+    "description": "Description",
+    "interval": "Interval",
+    "intervals": {
+      "MONTHLY": "monthly",
+      "QUARTERLY": "quarterly",
+      "HALF_YEARLY": "every six months",
+      "YEARLY": "yearly"
+    },
+    "nextDue": "Next due",
+    "leadDays": "Create … days ahead",
+    "nextCreation": "Created on",
+    "checklist": "Checklist",
+    "noChecklist": "none",
+    "assignees": "Assigned to",
+    "active": "Active",
+    "paused": "paused",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "actions": "Actions",
+    "deleteConfirm": "Delete “{name}”? Work orders already created stay.",
+    "saved": "“{name}” saved.",
+    "deleted": "“{name}” deleted.",
+    "empty": "No recurring jobs yet."
   }
 }

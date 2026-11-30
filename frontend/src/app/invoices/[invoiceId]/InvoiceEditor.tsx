@@ -102,10 +102,27 @@ export function InvoiceEditor({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [usePeriod, setUsePeriod] = useState(Boolean(initial.content.periodStart || initial.content.periodEnd));
+  // M-IV-08: partial invoices a final invoice for this customer can deduct.
+  const [partials, setPartials] = useState<
+    { invoiceId: string; number: string; issueDate: string; net: string; tax: string; gross: string }[]
+  >([]);
   const etag = useRef(initialEtag);
   const dirty = useRef(false);
   const saving = useRef<Promise<boolean> | null>(null);
   const latest = useRef(content);
+  useEffect(() => {
+    if (content.invoiceType !== "FINAL" || !content.customerId) return;
+    let cancelled = false;
+    browserApi
+      .GET("/invoices/partials", { params: { query: { customerId: content.customerId } } })
+      .then(({ data }) => {
+        if (!cancelled && data) setPartials(data.items);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [content.invoiceType, content.customerId]);
   // Declared before the autosave effect, so a save always sends the newest content.
   useEffect(() => {
     latest.current = content;
@@ -356,6 +373,69 @@ export function InvoiceEditor({
           <h2 id="details-heading" className="text-lg font-semibold">
             {t("detailsHeading")}
           </h2>
+          {initial.kind === "INVOICE" && (
+            <div className="space-y-3" data-testid="invoice-type">
+              <Labeled
+                id="invoiceType"
+                label={t("invoiceType")}
+                hint={t(`invoiceTypeHint.${content.invoiceType ?? "INVOICE"}`)}
+              >
+                {(p) => (
+                  <select
+                    {...p}
+                    className={input}
+                    value={content.invoiceType ?? "INVOICE"}
+                    onChange={(e) =>
+                      change({
+                        invoiceType: e.target.value as InvoiceContent["invoiceType"],
+                        deductedInvoiceIds: e.target.value === "FINAL" ? content.deductedInvoiceIds : undefined,
+                      })
+                    }
+                  >
+                    {(["INVOICE", "PARTIAL", "FINAL"] as const).map((v) => (
+                      <option key={v} value={v}>
+                        {tc(`kind.${v}`)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Labeled>
+              {content.invoiceType === "FINAL" && (
+                <fieldset className="space-y-2 rounded border border-slate-200 p-3">
+                  <legend className="font-medium">{t("deductions")}</legend>
+                  {!content.customerId ? (
+                    <p className="text-sm text-slate-700">{t("deductionsNeedCustomer")}</p>
+                  ) : partials.length === 0 && (content.deductedInvoiceIds ?? []).length === 0 ? (
+                    <p className="text-sm text-slate-700">{t("deductionsNone")}</p>
+                  ) : (
+                    partials.map((pi) => (
+                      <label key={pi.invoiceId} className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          data-testid="deduct"
+                          checked={(content.deductedInvoiceIds ?? []).includes(pi.invoiceId)}
+                          onChange={(e) => {
+                            const now = content.deductedInvoiceIds ?? [];
+                            change({
+                              deductedInvoiceIds: e.target.checked
+                                ? [...now, pi.invoiceId]
+                                : now.filter((x) => x !== pi.invoiceId),
+                            });
+                          }}
+                        />
+                        {t("deductionLabel", {
+                          number: pi.number,
+                          date: format.dateTime(new Date(`${pi.issueDate}T00:00:00`), { dateStyle: "medium" }),
+                          gross: format.number(Number(pi.gross), { style: "currency", currency: "EUR" }),
+                        })}
+                      </label>
+                    ))
+                  )}
+                  {msg("deductedInvoiceIds") && <p className="text-sm text-red-800">{msg("deductedInvoiceIds")}</p>}
+                </fieldset>
+              )}
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Labeled
               id="format"

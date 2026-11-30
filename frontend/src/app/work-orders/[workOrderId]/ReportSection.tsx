@@ -70,6 +70,11 @@ export async function ReportSection({ report }: { report: WorkOrderReport }) {
                 })}
           </p>
           {summary.signature.comment && <p>{t("customerComment", { comment: summary.signature.comment })}</p>}
+          {summary.signature.technicianName && (
+            <p data-testid="technician-signature">
+              {t("technicianSigned", { name: summary.signature.technicianName })}
+            </p>
+          )}
           <p className="text-slate-600">
             {t("verificationCode", { code: summary.signature.verificationCode })}
             {summary.signature.emailed && ` · ${t("emailed")}`}

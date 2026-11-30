@@ -360,6 +360,21 @@ class TenancyDatabaseIT : ApiIntegrationTest() {
             "INSERT INTO billing_addon (workspace_id, addon, exempt) VALUES (?, 'MARA', true) ON CONFLICT DO NOTHING",
             user.workspaceId,
         )
+        // MARA Release 1.1: a recurring service job.
+        TestDatabase.update(
+            "INSERT INTO recurring_work_order (id, workspace_id, name, customer_id, title, interval, next_due) " +
+                "VALUES (gen_random_uuid(), ?, 'Wartung', gen_random_uuid(), 'Wartung', 'YEARLY', current_date)",
+            user.workspaceId,
+        )
+        TestDatabase.update(
+            "INSERT INTO calendar_feed (workspace_id, user_id, token_hash) VALUES (?, ?, gen_random_uuid()::text::bytea)",
+            user.workspaceId,
+            user.userId,
+        )
+        TestDatabase.update(
+            "INSERT INTO invoice_deduction (workspace_id, partial_invoice_id, final_invoice_id) VALUES (?, gen_random_uuid(), gen_random_uuid())",
+            user.workspaceId,
+        )
         TestDatabase.asApp { c ->
             val tenantTables = tables(c) - systemTables.keys + "workspace"
             for (table in tenantTables) {

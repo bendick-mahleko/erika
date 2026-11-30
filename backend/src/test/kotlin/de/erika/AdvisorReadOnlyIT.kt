@@ -170,6 +170,7 @@ class AdvisorReadOnlyIT : ApiIntegrationTest() {
                 "senderId" to UUID.randomUUID().toString(),
                 "intakeId" to UUID.randomUUID().toString(),
                 "recurringId" to UUID.randomUUID().toString(),
+                "recurringWorkOrderId" to UUID.randomUUID().toString(),
             )
     }
 

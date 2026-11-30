@@ -7,6 +7,7 @@ import de.erika.invoicecore.model.Buyer
 import de.erika.invoicecore.model.Contact
 import de.erika.invoicecore.model.CreditTransfer
 import de.erika.invoicecore.model.Delivery
+import de.erika.invoicecore.model.DocumentTotals
 import de.erika.invoicecore.model.Identifier
 import de.erika.invoicecore.model.Invoice
 import de.erika.invoicecore.model.InvoiceLine
@@ -68,6 +69,8 @@ object InvoiceAssembler {
         original: OriginalReference?,
         /** The archived bytes of an attachment (by SHA-256); null leaves the file out (draft preview). */
         attachmentBytes: (String) -> ByteArray? = { null },
+        /** For a final invoice: the partial invoices it deducts (M-IV-08). */
+        deductions: List<Deduction> = emptyList(),
     ): Invoice {
         val c = content
         val b = c.buyer
@@ -98,6 +101,7 @@ object InvoiceAssembler {
                     laborShareNote(c, cases)?.let { add(Note(text = it)) }
                     if (c.propertyRelated) add(Note(text = RETENTION_NOTE))
                 }
+                if (deductions.isNotEmpty()) add(Note(text = deductionNote(deductions)))
             }
         return Invoice(
             number = number,
@@ -109,7 +113,16 @@ object InvoiceAssembler {
             purchaseOrderReference = c.orderReference.clean(),
             paymentTerms = terms,
             notes = notes,
-            precedingInvoices = listOfNotNull(original?.let { PrecedingInvoiceReference(it.number, it.issueDate) }),
+            precedingInvoices =
+                listOfNotNull(original?.let { PrecedingInvoiceReference(it.number, it.issueDate) }) +
+                    deductions.map { PrecedingInvoiceReference(it.number, it.issueDate) },
+            // § 14 Abs. 5 UStG: the partial invoices' gross amounts are deducted (BT-113); the amount due is the rest.
+            totals =
+                if (deductions.isEmpty()) {
+                    DocumentTotals()
+                } else {
+                    DocumentTotals(paidAmount = deductions.fold(java.math.BigDecimal.ZERO) { sum, d -> sum + d.gross })
+                },
             seller =
                 Seller(
                     name = seller.name,
@@ -209,6 +222,28 @@ object InvoiceAssembler {
     }
 
     private fun String?.clean(): String? = this?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** An issued partial invoice a final invoice deducts. */
+    data class Deduction(
+        val number: String,
+        val issueDate: LocalDate,
+        val net: java.math.BigDecimal,
+        val tax: java.math.BigDecimal,
+        val gross: java.math.BigDecimal,
+    )
+
+    /** § 14 Abs. 5 Satz 2 UStG: the deducted partial invoices with their amounts and VAT. */
+    fun deductionNote(deductions: List<Deduction>): String {
+        val euro = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.GERMANY)
+        val lines =
+            deductions.joinToString("; ") {
+                "Nr. ${it.number} vom ${it.issueDate.format(GERMAN_DATE)}: netto ${euro.format(it.net)}, " +
+                    "Umsatzsteuer ${euro.format(it.tax)}, brutto ${euro.format(it.gross)}"
+            }
+        val net = deductions.fold(java.math.BigDecimal.ZERO) { s, d -> s + d.net }
+        val tax = deductions.fold(java.math.BigDecimal.ZERO) { s, d -> s + d.tax }
+        return "Abzüglich Abschlagsrechnungen: $lines. Zusammen netto ${euro.format(net)}, Umsatzsteuer ${euro.format(tax)}."
+    }
 
     /** § 14 Abs. 4 Nr. 9 UStG: private customers must keep invoices for work on a property for 2 years. */
     const val RETENTION_NOTE: String =

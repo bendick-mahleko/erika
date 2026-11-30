@@ -266,5 +266,8 @@
   "rejectedHashMismatch": "The signature was not accepted: the report had changed meanwhile. Please sync and have it signed again.",
   "photoNotSaved": "The photo couldn't be saved. Is the phone's storage full? Free some space and take it again.",
   "syncReadOnly": "MARA isn't booked for your company: changes stay on this phone until the office books MARA.",
-  "employeeInfo": "Information for employees"
+  "employeeInfo": "Information for employees",
+  "technicianSignatureHint": "Your signature as the technician (optional)",
+  "calendarSubscribe": "Subscribe to calendar",
+  "calendarSubscribeFailed": "The calendar couldn't be subscribed. Are you online?"
 }

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ERIKA mobile API (MARA job reports)
-  version: 0.8.0
+  version: 0.9.0
   summary: Endpoints for the MARA technician app (ADR 0036–0038)
   description: |
     Contract for the MARA mobile app. This file is the source of truth: the Kotlin server
@@ -32,6 +32,8 @@ tags:
     description: Push and pull of syncable records (ADR 0038)
   - name: mobile-uploads
     description: Resumable photo uploads with the tus protocol (MARA Stage 6, ADR 0040)
+  - name: mobile-calendar
+    description: The technician's calendar feed of their work orders (MARA Release 1.1)
 paths:
   /mobile/status:
     get:
@@ -212,6 +214,28 @@ paths:
                   counters: { syncDone: 41, syncOffline: 6, syncFailed: 0, pushApplied: 88, pushConflict: 1, uploadDone: 12, uploadChunkRetries: 3, outboxMax: 14 }
       responses:
         "204": { description: Saved. }
+        default: { $ref: "#/components/responses/Problem" }
+  /mobile/calendar-feed:
+    put:
+      tags: [mobile-calendar]
+      operationId: renewMobileCalendarFeed
+      summary: The technician's calendar feed URL of their work orders (MARA Release 1.1)
+      description: |
+        Same feed as `PUT /calendar-feed` in the web API, for technicians, who have no web
+        session. A new URL replaces the old one; the app offers it to the phone's calendar.
+      responses:
+        "200":
+          description: The new URL.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalendarFeedUrl" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [mobile-calendar]
+      operationId: deleteMobileCalendarFeed
+      summary: Switch the technician's calendar feed off
+      responses:
+        "204": { description: Deleted. }
         default: { $ref: "#/components/responses/Problem" }
   /mobile/sync/push:
     post:
@@ -547,6 +571,11 @@ components:
         uploadRestarts: { type: integer, format: int32, minimum: 0, maximum: 10000000, description: "Photo files sent again from the start (hash refused)" }
         outboxStuckMinutes: { type: integer, format: int32, minimum: 0, maximum: 10000000, description: "Age in minutes of the oldest waiting change at the start of a sync run that failed although the server was reachable (the day's maximum)" }
         outboxMax: { type: integer, format: int32, minimum: 0, maximum: 10000000, description: "The longest outbox of the day (changes waiting)" }
+    CalendarFeedUrl:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, format: uri }
     PushToken:
       type: object
       required: [token]

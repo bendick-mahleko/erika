@@ -306,7 +306,7 @@ internal class InvoicesController(
                     items.map { (draft, issued) ->
                         InvoiceListItem(
                             id = draft.id,
-                            kind = InvoiceKind.forValue(draft.kind.name),
+                            kind = InvoiceKind.forValue(draft.issueKind.name),
                             state = InvoiceState.forValue(draft.state.name),
                             updatedAt = draft.updatedAt,
                             number = issued?.number,
@@ -383,7 +383,23 @@ internal class InvoicesController(
         return respond(result.resourceId, HttpStatus.CREATED)
     }
 
-    @PreAuthorize("hasAnyRole('OWNER', 'MEMBER')")
+    /** M-IV-08: the partial invoices a Schlussrechnung for [customerId] can deduct. */
+    override fun listOpenPartialInvoices(customerId: UUID): ResponseEntity<de.erika.contract.model.PartialInvoiceList> =
+        ResponseEntity.ok(
+            de.erika.contract.model.PartialInvoiceList(
+                creator.openPartials(customerId).map {
+                    de.erika.contract.model.PartialInvoiceListItemsInner(
+                        invoiceId = it.id,
+                        number = it.number,
+                        issueDate = it.issueDate,
+                        net = it.net.toPlainString(),
+                        tax = it.tax.toPlainString(),
+                        gross = it.gross.toPlainString(),
+                    )
+                },
+            ),
+        )
+
     override fun listOverdueInvoices(): ResponseEntity<OverdueInvoiceList> =
         ResponseEntity.ok(
             OverdueInvoiceList(
@@ -417,6 +433,7 @@ internal class InvoicesController(
         return ResponseEntity.status(HttpStatus.CREATED).body(ReminderSent(creator.reminderLevel(invoiceId)))
     }
 
+    @PreAuthorize("hasAnyRole('OWNER', 'MEMBER')")
     override fun sendInvoice(
         invoiceId: UUID,
         idempotencyKey: String,
@@ -469,7 +486,7 @@ internal class InvoicesController(
         val p = preview
         return ApiInvoice(
             id = draft.id,
-            kind = InvoiceKind.forValue(draft.kind.name),
+            kind = InvoiceKind.forValue(draft.issueKind.name),
             state = InvoiceState.forValue(draft.state.name),
             version = draft.version,
             content = draft.content.toApi(),
@@ -541,6 +558,8 @@ internal class InvoicesController(
 
     private fun DraftContent.toApi() =
         InvoiceContent(
+            invoiceType = InvoiceContent.InvoiceType.forValue(invoiceType.name),
+            deductedInvoiceIds = deductedInvoiceIds.takeIf { it.isNotEmpty() },
             format = format?.let { InvoiceFormat.forValue(it.name) },
             customerId = customerId,
             buyer =
@@ -584,6 +603,12 @@ internal class InvoicesController(
 
     private fun InvoiceContent.toModel() =
         DraftContent(
+            invoiceType =
+                invoiceType?.let {
+                    de.erika.creator.InvoiceType
+                        .valueOf(it.value)
+                } ?: de.erika.creator.InvoiceType.INVOICE,
+            deductedInvoiceIds = deductedInvoiceIds.orEmpty().distinct(),
             format = format?.let { OutputFormat.valueOf(it.value) },
             customerId = customerId,
             buyer =

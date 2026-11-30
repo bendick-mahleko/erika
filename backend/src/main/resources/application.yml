@@ -6,6 +6,11 @@ spring:
   threads:
     virtual:
       enabled: true
+  # Form uploads: the logo (512 KB, checked in code) and DATANORM files (MARA Release 1.1).
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 21MB
   datasource:
     # The app connects as erika_app: no superuser, no BYPASSRLS, no DDL (Software Design §7).
     url: ${ERIKA_DB_URL:jdbc:postgresql://localhost:5432/erika?currentSchema=erika}
